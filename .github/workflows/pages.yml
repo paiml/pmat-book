@@ -15,6 +15,10 @@ permissions:
 
 jobs:
   build:
+    # pages: read only, for configure-pages on push/dispatch. No write scope on PR runs.
+    permissions:
+      contents: read
+      pages: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
