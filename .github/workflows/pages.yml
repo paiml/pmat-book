@@ -1,6 +1,11 @@
 name: Deploy static content to Pages
 
+# Mirror pre-merge (gate-audit ruling, C324): the mdbook build runs on PRs and
+# merge queue; only push/dispatch to main deploys to GitHub Pages.
 on:
+  pull_request:
+    branches: ["main"]
+  merge_group:
   push:
     branches: ["main"]
   workflow_dispatch:
@@ -10,41 +15,48 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: "pages"
-  cancel-in-progress: true
-
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        
+
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
-        
+
       - name: Install mdBook
         run: |
           wget https://github.com/rust-lang/mdBook/releases/download/v0.4.40/mdbook-v0.4.40-x86_64-unknown-linux-gnu.tar.gz
           tar -xzf mdbook-v0.4.40-x86_64-unknown-linux-gnu.tar.gz
           mv mdbook /usr/local/bin/
           mdbook --version
-          
+
       - name: Build book
         run: mdbook build
-        
+
       - name: Setup Pages
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: actions/configure-pages@v5
-        
+
       - name: Upload artifact
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: actions/upload-pages-artifact@v3
         with:
           path: './book'
-          
+
+  deploy:
+    # Post-merge only: never on pull_request or merge_group (no Pages environment on PRs).
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    needs: build
+    concurrency:
+      group: "pages"
+      cancel-in-progress: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
