@@ -142,6 +142,7 @@ if [ "${1:-}" = "--probe-one" ]; then
             elif hasline "unexpected argument";                              then class="unexpected-argument"
             elif hasline "one of the values isn't valid for an argument";    then class="invalid-value"
             elif hasline "invalid value";                                    then class="invalid-value"
+            elif hasline "a value is required for";                          then class="missing-value"
             elif hasline "one or more required arguments were not provided"; then class="missing-required"
             elif hasline "a subcommand is required but one was not provided"; then class="missing-subcommand"
             elif hasline "cannot be used with one or more of the other";     then class="conflicting-arguments"

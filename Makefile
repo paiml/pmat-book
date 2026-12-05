@@ -2,8 +2,8 @@
 # Quality Gates and Development Commands
 
 .PHONY: all build serve test clean lint validate help install-deps \
-        test-commands test-flags test-flags-lower test-flags-deep \
-        test-flags-selftest test-gates lint-shell
+        test-commands test-commands-selftest test-flags test-flags-lower \
+        test-flags-deep test-flags-selftest test-gates lint-shell
 
 # Default target
 all: validate build
@@ -279,51 +279,49 @@ lint: lint-shell
 	@echo "🎨 Linting code examples..."
 	@# TODO: Add linting for bash and JSON examples
 
-# Validate markdown links
+# Validate markdown links (fail-closed when mdbook-linkcheck is absent)
 lint-markdown:
 	@echo "🔗 Validating markdown links..."
-	@if command -v mdbook-linkcheck >/dev/null 2>&1; then \
-		mdbook-linkcheck --standalone .; \
-	else \
-		echo "⚠️  mdbook-linkcheck not installed, skipping link validation"; \
-	fi
+	@command -v mdbook-linkcheck >/dev/null 2>&1 || { \
+		echo "❌ mdbook-linkcheck is not installed, so markdown links were NOT validated."; \
+		echo "   Install it (cargo install mdbook-linkcheck)."; \
+		exit 1; }
+	@mdbook-linkcheck --standalone .
 
-# PMAT dogfooding - analyze our own codebase
+# PMAT dogfooding - analyze our own codebase (fail-closed: never mask command errors)
 dogfood-pmat:
 	@echo "🐕 Running PMAT analysis on book codebase..."
 	@command -v pmat >/dev/null 2>&1 || { echo "❌ PMAT not installed. Run: cargo install pmat"; exit 1; }
 	@mkdir -p pmat-reports
 	@echo "Running PMAT context generation..."
-	@pmat context > pmat-reports/context.txt 2>/dev/null || echo "Context generation skipped"
+	@pmat context > pmat-reports/context.txt
 	@echo "Running PMAT complexity analysis..."
-	@pmat analyze complexity --project-path . > pmat-reports/complexity.txt 2>/dev/null || echo "Complexity analysis skipped"
+	@pmat analyze complexity --project-path . > pmat-reports/complexity.txt
 	@echo "Running PMAT dead code analysis..."
-	@pmat analyze dead-code --path . > pmat-reports/dead-code.txt 2>/dev/null || echo "Dead code analysis skipped"
+	@pmat analyze dead-code --path . > pmat-reports/dead-code.txt
 	@echo "Running PMAT technical debt analysis..."
-	@pmat analyze satd --path . --exclude-pattern "book/**,target/**,*.pyc" > pmat-reports/technical-debt.txt 2>/dev/null || echo "Technical debt analysis skipped"
+	@pmat analyze satd --path . --exclude "book/**" --format json > pmat-reports/technical-debt.json
 	@echo "📊 PMAT reports generated in pmat-reports/"
 	@ls -la pmat-reports/
 
-# Check quality gates with PMAT
+# Check quality gates with PMAT (fail-closed on missing or empty reports)
 quality-gate:
 	@echo "🚪 Checking quality gates..."
-	@if [ ! -f pmat-reports/context.txt ]; then make dogfood-pmat; fi
+	@if [ ! -s pmat-reports/context.txt ] || [ ! -s pmat-reports/technical-debt.json ]; then $(MAKE) dogfood-pmat; fi
 	@echo "Checking PMAT analysis results..."
-	@if [ -f pmat-reports/technical-debt.txt ] && [ -s pmat-reports/technical-debt.txt ]; then \
-		SATD_COUNT=$$(wc -l < pmat-reports/technical-debt.txt || echo "0"); \
-		echo "Technical Debt Issues: $$SATD_COUNT"; \
-		if [ "$$SATD_COUNT" -gt 10 ]; then \
-			echo "❌ Quality gate failed: Too many technical debt issues ($$SATD_COUNT > 10)"; \
-			exit 1; \
-		fi; \
+	@command -v jq >/dev/null 2>&1 || { echo "❌ jq is required to parse PMAT reports"; exit 1; }
+	@for f in pmat-reports/context.txt pmat-reports/complexity.txt pmat-reports/dead-code.txt pmat-reports/technical-debt.json; do \
+		[ -s "$$f" ] || { echo "❌ Quality gate failed: missing or empty report $$f"; exit 1; }; \
+	done
+	@SATD_COUNT=$$(jq -er '.total_violations' pmat-reports/technical-debt.json); \
+	echo "Technical Debt Violations: $$SATD_COUNT"; \
+	if [ "$$SATD_COUNT" -gt 10 ]; then \
+		echo "❌ Quality gate failed: Too many technical debt violations ($$SATD_COUNT > 10)"; \
+		exit 1; \
 	fi
-	@if [ -f pmat-reports/complexity.txt ] && [ -s pmat-reports/complexity.txt ]; then \
-		echo "✅ Complexity analysis completed"; \
-	fi
-	@if [ -f pmat-reports/context.txt ] && [ -s pmat-reports/context.txt ]; then \
-		CONTEXT_SIZE=$$(wc -c < pmat-reports/context.txt); \
-		echo "✅ Context generated: $$CONTEXT_SIZE bytes"; \
-	fi
+	@echo "✅ Complexity analysis completed"
+	@CONTEXT_SIZE=$$(wc -c < pmat-reports/context.txt); \
+	echo "✅ Context generated: $$CONTEXT_SIZE bytes"
 	@echo "✅ Quality gates passed"
 
 # Run all quality checks
@@ -379,5 +377,8 @@ lint-shell:
 # arrives first — and so that `test-commands`, which fails whenever the book
 # IMPROVES until someone lowers its baseline by hand, cannot mask the result of
 # the gates after it.
-test-gates: lint-shell test-flags test-commands test-flags-selftest
+test-commands-selftest:
+	@bash scripts/selftest-documented-commands.sh
+
+test-gates: lint-shell test-commands-selftest test-flags test-commands test-flags-selftest
 	@echo "✅ All poka-yoke gates passed"
