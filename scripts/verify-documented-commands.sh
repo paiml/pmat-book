@@ -45,10 +45,31 @@
 # measure is the defect this book already shipped once: MOCK_MODE turned an
 # absent tool into 88 green assertions.
 set -uo pipefail
+
+# Re-entrant batch worker: probes a chunk of subcommand paths in one shell.
+if [ "${1:-}" = "--probe-batch" ]; then
+    shift
+    for p in "$@"; do
+        # shellcheck disable=SC2086  # deliberate: $p is one or two bare words
+        if timeout 20 "${DC_PMAT:?}" $p --help >/dev/null 2>&1; then
+            printf 'OK\t%s\n' "$p"
+        else
+            printf 'BAD\t%s\n' "$p"
+        fi
+    done
+    exit 0
+fi
+
+SELF=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || { echo "FAIL: cannot cd to the book root" >&2; exit 2; }
 
 BASELINE_FILE="scripts/documented-commands.baseline"
 PMAT="${PMAT:-pmat}"
+JOBS="${JOBS:-}"
+if [ -z "$JOBS" ]; then
+    JOBS=$(nproc 2>/dev/null || echo 4)
+    [ "$JOBS" -gt 8 ] 2>/dev/null && JOBS=8
+fi
 
 if ! command -v "$PMAT" >/dev/null 2>&1; then
     echo "FAIL: '$PMAT' is not on PATH." >&2
@@ -69,18 +90,18 @@ mapfile -t PATHS < <(
     | awk 'NF' | sort -u
 )
 
-total=0; ok=0; bad=0
-BAD_LIST=$(mktemp); trap 'rm -f "$BAD_LIST"' EXIT
+RESULTS=$(mktemp)
+BAD_LIST=$(mktemp)
+trap 'rm -f "$RESULTS" "$BAD_LIST"' EXIT
 
-for p in "${PATHS[@]}"; do
-    # shellcheck disable=SC2086  # deliberate: $p is one or two bare words
-    if timeout 20 "$PMAT" $p --help >/dev/null 2>&1; then
-        ok=$((ok + 1))
-    else
-        bad=$((bad + 1)); printf '%s\n' "$p" >> "$BAD_LIST"
-    fi
-    total=$((total + 1))
-done
+export DC_PMAT="$PMAT"
+printf '%s\0' "${PATHS[@]}" \
+    | xargs -0 -P "$JOBS" -n 16 "$SELF" --probe-batch > "$RESULTS"
+
+awk -F'\t' '$1 == "BAD" { print $2 }' "$RESULTS" | sort > "$BAD_LIST"
+ok=$(awk -F'\t' '$1 == "OK" { c++ } END { print c + 0 }' "$RESULTS")
+bad=$(awk -F'\t' '$1 == "BAD" { c++ } END { print c + 0 }' "$RESULTS")
+total=$((ok + bad))
 
 echo "  checked $total distinct subcommand path(s): $ok resolve, $bad do not"
 

@@ -84,73 +84,67 @@ set -uo pipefail
 # ---------------------------------------------------------------- worker mode
 # Re-entrant: xargs fans out by re-invoking this script. Handled before
 # anything else so the worker pays for none of the setup.
-if [ "${1:-}" = "--probe-one" ]; then
-    cmd="$2"
+probe_single_cmd() {
+    local cmd="$1" errf="$2" rundir="" status class verdict err err_content
     # Defence in depth. The extractor drops shell substitution, variables and
     # metasyntax; if any leaks through, refuse rather than eval it.
     case "$cmd" in
         *'$'*|*'`'*|*';'*|*'|'*|*'&'*|*'<'*|*'>'*)
-            printf 'LEAK\t0\textractor-leak\t%s\t\n' "$cmd"; exit 0 ;;
+            printf 'LEAK\t0\textractor-leak\t%s\t\n' "$cmd"; return 0 ;;
     esac
 
-    rundir=$(mktemp -d "${PF_RUNROOT:?}/cmd.XXXXXXXX") || exit 1
-    cp -R "${PF_FIXTURE:?}/." "$rundir/" 2>/dev/null
-    errf="$rundir/.stderr"
+    if [ "${PF_MODE:?}" = "parse" ]; then
+        # --help short-circuits inside clap without executing or writing;
+        # avoid per-command mktemp/cp -R/rm -rf overhead in parse mode.
+        : > "$errf"
+        (
+            cd "${PF_FIXTURE:?}" || exit 1
+            set -f
+            # shellcheck disable=SC2296,SC2206
+            eval "argv=( $cmd )" 2>/dev/null || exit 250
+            argv+=( --help )
+            exec timeout -k 2 "${PF_TIMEOUT:?}" "${PF_PMAT:?}" "${argv[@]:1}" >/dev/null 2>"$errf"
+        )
+        status=$?
+    else
+        rundir=$(mktemp -d "${PF_RUNROOT:?}/cmd.XXXXXXXX") || return 1
+        cp -R "${PF_FIXTURE:?}/." "$rundir/" 2>/dev/null
+        errf="$rundir/.stderr"
+        (
+            cd "$rundir" || exit 1
+            set -f
+            # shellcheck disable=SC2296,SC2206
+            eval "exec_argv=( $cmd )" 2>/dev/null || exit 250
+            # shellcheck disable=SC2154
+            exec timeout -k 2 "${PF_TIMEOUT:?}" "${PF_PMAT:?}" "${exec_argv[@]:1}" >/dev/null 2>"$errf"
+        )
+        status=$?
+    fi
 
-    (
-        cd "$rundir" || exit 1
-        set -f  # no globbing: `src/**/*.rs` must stay literal, or the result
-                # depends on what happens to be lying around in the fixture.
-        # shellcheck disable=SC2296,SC2206
-        eval "argv=( $cmd )" 2>/dev/null || exit 250
-        if [ "${PF_MODE:?}" = "parse" ]; then argv+=( --help ); fi
-        exec timeout -k 2 "${PF_TIMEOUT:?}" "${PF_PMAT:?}" "${argv[@]:1}" >/dev/null 2>"$errf"
-    )
-    status=$?   # captured directly: a pipe here would report the wrong command
+    err_content=""
+    if [ -s "$errf" ]; then
+        err_content=$(<"$errf")
+    fi
 
-    # Classify against the WHOLE stderr, never a truncation of it. `--debug`
-    # commands emit hundreds of bytes of tracing before clap's verdict, so a
-    # prefix match on the first 200 chars silently reclassified six real parse
-    # failures as "ran and exited 2". Truncation is for DISPLAY only.
-    hasline() { [ -s "$errf" ] && grep -qF "$1" "$errf"; }
-
-    # A PARSE FAILURE is recognised by CLAP'S OWN VOCABULARY, not by "exit 2".
-    #
-    # `pmat` prints clap's ErrorKind description verbatim (cli_run_command.rs),
-    # and ErrorKind is a closed set — so an exact whitelist is possible, and it
-    # is the only sound rule. "exit 2 with `error:` on stderr" is NOT sound:
-    #
-    #     $ pmat debug serve --port 5678
-    #     error: pmat debug serve is not implemented (DEBUG-002)   (exit 2)
-    #     $ pmat debug serve --port 5678 --help                    (exit 0)
-    #
-    # That command PARSES. pmat simply also uses exit 2 for a deliberate
-    # not-implemented stub. Under the loose rule the --execute sweep reported 18
-    # such lines as parse failures against 11 real ones — a majority-noise gate,
-    # which is the failure mode this whole design is trying to avoid.
-    #
-    # Anything else that exits 2 is recorded as `exit2-app-error` and REPORTED,
-    # never counted. If clap grows a message this list lacks, that shows up as a
-    # visible unclassified line rather than as a silently missed defect.
     class=""; verdict="OK"
     case "$status" in
         250) verdict="LEAK"; class="unquotable" ;;
         124|137) verdict="TIMEOUT"; class="timeout" ;;
         2)
             verdict="PARSE"
-            if   hasline "unrecognized subcommand";                          then class="unrecognized-subcommand"
-            elif hasline "unexpected argument";                              then class="unexpected-argument"
-            elif hasline "one of the values isn't valid for an argument";    then class="invalid-value"
-            elif hasline "invalid value";                                    then class="invalid-value"
-            elif hasline "one or more required arguments were not provided"; then class="missing-required"
-            elif hasline "a subcommand is required but one was not provided"; then class="missing-subcommand"
-            elif hasline "cannot be used with one or more of the other";     then class="conflicting-arguments"
-            elif hasline "equal sign is needed when assigning values";       then class="needs-equals"
-            elif hasline "unexpected value for one of the arguments";        then class="too-many-values"
-            elif hasline "more values required for one of the arguments";    then class="too-few-values"
-            elif hasline "wrong number of values was provided";              then class="wrong-value-count"
-            elif hasline "invalid UTF-8 was detected";                       then class="invalid-utf8"
-            elif hasline "Usage:" && ! hasline "error:";                     then class="missing-subcommand"
+            if   [[ "$err_content" == *"unrecognized subcommand"* ]];                          then class="unrecognized-subcommand"
+            elif [[ "$err_content" == *"unexpected argument"* ]];                              then class="unexpected-argument"
+            elif [[ "$err_content" == *"one of the values isn't valid for an argument"* ]];    then class="invalid-value"
+            elif [[ "$err_content" == *"invalid value"* ]];                                    then class="invalid-value"
+            elif [[ "$err_content" == *"one or more required arguments were not provided"* ]]; then class="missing-required"
+            elif [[ "$err_content" == *"a subcommand is required but one was not provided"* ]]; then class="missing-subcommand"
+            elif [[ "$err_content" == *"cannot be used with one or more of the other"* ]];     then class="conflicting-arguments"
+            elif [[ "$err_content" == *"equal sign is needed when assigning values"* ]];       then class="needs-equals"
+            elif [[ "$err_content" == *"unexpected value for one of the arguments"* ]];        then class="too-many-values"
+            elif [[ "$err_content" == *"more values required for one of the arguments"* ]];    then class="too-few-values"
+            elif [[ "$err_content" == *"wrong number of values was provided"* ]];              then class="wrong-value-count"
+            elif [[ "$err_content" == *"invalid UTF-8 was detected"* ]];                       then class="invalid-utf8"
+            elif [[ "$err_content" == *"Usage:"* && "$err_content" != *"error:"* ]];           then class="missing-subcommand"
             else verdict="RAN"; class="exit2-app-error"
             fi ;;
         0) verdict="OK"; class="ok" ;;
@@ -159,13 +153,30 @@ if [ "${1:-}" = "--probe-one" ]; then
 
     # Show clap's verdict, not the first line of a tracing preamble.
     err=""
-    if [ -s "$errf" ]; then
+    if [ -n "$err_content" ]; then
         err=$(grep -m1 -F 'error:' "$errf" 2>/dev/null | tr '\t\n' '  ' | cut -c1-200)
         [ -n "$err" ] || err=$(tr '\t\n' '  ' < "$errf" | cut -c1-200)
     fi
 
     printf '%s\t%s\t%s\t%s\t%s\n' "$verdict" "$status" "$class" "$cmd" "$err"
-    rm -rf "$rundir"
+    [ -n "$rundir" ] && rm -rf "$rundir"
+    return 0
+}
+
+if [ "${1:-}" = "--probe-one" ]; then
+    worker_errf=$(mktemp "${PF_RUNROOT:?}/err.XXXXXXXX") || exit 1
+    trap 'rm -f "$worker_errf"' EXIT
+    probe_single_cmd "$2" "$worker_errf"
+    exit 0
+fi
+
+if [ "${1:-}" = "--probe-batch" ]; then
+    shift
+    worker_errf=$(mktemp "${PF_RUNROOT:?}/err.XXXXXXXX") || exit 1
+    trap 'rm -f "$worker_errf"' EXIT
+    for cmd in "$@"; do
+        probe_single_cmd "$cmd" "$worker_errf"
+    done
     exit 0
 fi
 
@@ -184,6 +195,7 @@ LOWER=0
 LIST=0
 REPORT=""
 COMPARE_TO=""
+COMPARE_REPORT=""
 RATCHET=1
 
 usage() {
@@ -222,6 +234,7 @@ while [ $# -gt 0 ]; do
         --budget)   BUDGET="${2:?--budget needs seconds}"; shift ;;
         --report)   REPORT="${2:?--report needs a file}"; shift ;;
         --compare-to) COMPARE_TO="${2:?--compare-to needs a directory}"; shift ;;
+        --compare-report) COMPARE_REPORT="${2:?--compare-report needs a file}"; shift ;;
         --no-ratchet) RATCHET=0 ;;
         --lower)    LOWER=1 ;;
         --list)     LIST=1 ;;
@@ -341,9 +354,11 @@ export PF_MODE="$MODE" PF_TIMEOUT="$TIMEOUT" PF_PMAT="$PMAT" \
        PF_RUNROOT="$WORKROOT/run" PF_FIXTURE="$FIXTURE"
 
 started=$SECONDS
+BATCH_SIZE=32
+[ "$MODE" = "execute" ] && BATCH_SIZE=4
 cut -f3 "$CORPUS.cmds" \
   | tr '\n' '\0' \
-  | timeout "$BUDGET" xargs -0 -P "$JOBS" -I{} "$SELF" --probe-one '{}' > "$RESULTS"
+  | timeout "$BUDGET" xargs -0 -P "$JOBS" -n "$BATCH_SIZE" "$SELF" --probe-batch > "$RESULTS"
 sweep_status=${PIPESTATUS[2]}   # xargs, NOT the last stage of the pipe
 elapsed=$((SECONDS - started))
 
@@ -465,16 +480,23 @@ report_failures() {
     awk -F'\t' '$1 == "PARSE" { print $4 "\t" $3 "\t" $5 }' "$RESULTS" | sort > "$WORKROOT/bad.tsv"
 
     local tree extra=""
-    tree=$(derive_compare_tree) || tree=""
-    if [ -n "$tree" ] && [ -d "$tree" ]; then
-        local flags=(--src "$tree" --no-ratchet --jobs "$JOBS" --timeout "$TIMEOUT"
-                     --budget "$BUDGET" --report "$WORKROOT/before.tsv")
-        [ "$MODE" = "execute" ] && flags+=(--execute)
-        if "$SELF" "${flags[@]}" >/dev/null 2>&1 && [ -s "$WORKROOT/before.tsv" ]; then
-            awk -F'\t' '$1 == "PARSE" { print $4 }' "$WORKROOT/before.tsv" | sort > "$WORKROOT/before.set"
-            cut -f1 "$WORKROOT/bad.tsv" | sort > "$WORKROOT/now.set"
-            comm -23 "$WORKROOT/now.set" "$WORKROOT/before.set" > "$WORKROOT/new.set"
-            extra=$(wc -l < "$WORKROOT/new.set" | tr -d ' ')
+    if [ -n "$COMPARE_REPORT" ] && [ -s "$COMPARE_REPORT" ]; then
+        awk -F'\t' '$1 == "PARSE" { print $4 }' "$COMPARE_REPORT" | sort > "$WORKROOT/before.set"
+        cut -f1 "$WORKROOT/bad.tsv" | sort > "$WORKROOT/now.set"
+        comm -23 "$WORKROOT/now.set" "$WORKROOT/before.set" > "$WORKROOT/new.set"
+        extra=$(wc -l < "$WORKROOT/new.set" | tr -d ' ')
+    else
+        tree=$(derive_compare_tree) || tree=""
+        if [ -n "$tree" ] && [ -d "$tree" ]; then
+            local flags=(--src "$tree" --no-ratchet --jobs "$JOBS" --timeout "$TIMEOUT"
+                         --budget "$BUDGET" --report "$WORKROOT/before.tsv")
+            [ "$MODE" = "execute" ] && flags+=(--execute)
+            if "$SELF" "${flags[@]}" >/dev/null 2>&1 && [ -s "$WORKROOT/before.tsv" ]; then
+                awk -F'\t' '$1 == "PARSE" { print $4 }' "$WORKROOT/before.tsv" | sort > "$WORKROOT/before.set"
+                cut -f1 "$WORKROOT/bad.tsv" | sort > "$WORKROOT/now.set"
+                comm -23 "$WORKROOT/now.set" "$WORKROOT/before.set" > "$WORKROOT/new.set"
+                extra=$(wc -l < "$WORKROOT/new.set" | tr -d ' ')
+            fi
         fi
     fi
 
