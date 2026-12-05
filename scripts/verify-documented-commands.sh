@@ -47,8 +47,24 @@
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || { echo "FAIL: cannot cd to the book root" >&2; exit 2; }
 
+SRC_DIR="src"
 BASELINE_FILE="scripts/documented-commands.baseline"
 PMAT="${PMAT:-pmat}"
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --src)       SRC_DIR="${2:?--src needs a directory}"; shift ;;
+        --baseline)  BASELINE_FILE="${2:?--baseline needs a file}"; shift ;;
+        --self-test) exec bash scripts/selftest-documented-commands.sh ;;
+        -h|--help)
+            echo "usage: $0 [--src DIR] [--baseline FILE] [--self-test]"
+            exit 0 ;;
+        *)
+            echo "FAIL: unknown argument '$1'" >&2
+            exit 2 ;;
+    esac
+    shift
+done
 
 if ! command -v "$PMAT" >/dev/null 2>&1; then
     echo "FAIL: '$PMAT' is not on PATH." >&2
@@ -58,16 +74,36 @@ if ! command -v "$PMAT" >/dev/null 2>&1; then
     exit 2
 fi
 
+if [ ! -d "$SRC_DIR" ]; then
+    echo "FAIL: no chapter directory at '$SRC_DIR'." >&2
+    exit 2
+fi
+
 echo "verifying documented commands against: $("$PMAT" --version 2>/dev/null | head -1)"
 
 # Extract candidate subcommand paths. One or two words after `pmat`, lowercase
 # and dash — enough to name a subcommand, short enough not to swallow arguments.
 # A leading `$ ` prompt is stripped; flags terminate the path.
+shopt -s nullglob
+MD_FILES=("$SRC_DIR"/*.md)
+shopt -u nullglob
+if [ "${#MD_FILES[@]}" -eq 0 ]; then
+    echo "FAIL: extracted 0 markdown files from $SRC_DIR/*.md." >&2
+    echo "  An empty corpus is a measurement failure, not a clean book." >&2
+    exit 2
+fi
+
 mapfile -t PATHS < <(
-    grep -rhoE '(^|\$ |[[:space:]])pmat +[a-z][a-z0-9-]*( +[a-z][a-z0-9-]*)?' src/*.md 2>/dev/null \
+    grep -rhoE '(^|\$ |[[:space:]])pmat +[a-z][a-z0-9-]*( +[a-z][a-z0-9-]*)?' "${MD_FILES[@]}" 2>/dev/null \
     | sed -E 's/^.*pmat +//' \
     | awk 'NF' | sort -u
 )
+
+if [ "${#PATHS[@]}" -eq 0 ]; then
+    echo "FAIL: extracted 0 subcommand paths from $SRC_DIR/*.md." >&2
+    echo "  An empty corpus is a measurement failure, not a clean book." >&2
+    exit 2
+fi
 
 total=0; ok=0; bad=0
 BAD_LIST=$(mktemp); trap 'rm -f "$BAD_LIST"' EXIT
@@ -90,8 +126,18 @@ if [ ! -f "$BASELINE_FILE" ]; then
     echo "    echo $bad > $BASELINE_FILE" >&2
     exit 2
 fi
-BASELINE=$(tr -dc '0-9' < "$BASELINE_FILE")
-[ -n "$BASELINE" ] || { echo "FAIL: $BASELINE_FILE holds no number." >&2; exit 2; }
+# Read the first bare number, ignoring '#' comments, and refuse malformed files.
+BASELINE=$(awk '
+    { sub(/#.*/, ""); gsub(/[[:space:]]/, "") }
+    $0 == "" { next }
+    /^[0-9]+$/ { print; exit }
+    { print "NAN"; exit }
+' "$BASELINE_FILE")
+case "$BASELINE" in
+    ""|NAN)
+        echo "FAIL: $BASELINE_FILE does not begin with a bare number." >&2
+        exit 2 ;;
+esac
 
 if [ "$bad" -gt "$BASELINE" ]; then
     echo >&2
