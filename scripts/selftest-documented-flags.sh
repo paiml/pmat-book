@@ -147,14 +147,15 @@ expect_red  "unknown-flag"          "pmat analyze complexity --path . --bogus-fl
 expect_red  "renamed-enum-value"    "pmat analyze graph-metrics --metrics pagerank"
 expect_red  "positional-not-flag"   "pmat analyze tdg ./selftest-planted-path"
 expect_red  "nonexistent-subcmd"    "pmat architecture --detect-patterns"
+expect_red  "missing-flag-value"    "pmat analyze complexity --top-files"
 
 # The control. If this one goes red, every result above is meaningless.
 expect_green "valid-command"        "pmat analyze complexity --path . --top-files 7 --format json"
 
 echo
 if [ "$fails" -ne 0 ]; then
-    echo "FAIL: $fails of 5 mutation case(s) did not behave as required." >&2
+    echo "FAIL: $fails of 6 mutation case(s) did not behave as required." >&2
     echo "  The flag gate cannot be trusted until every one of them does." >&2
     exit 1
 fi
-echo "PASS: 4 planted defects killed, 1 valid command left alone."
+echo "PASS: 5 planted defects killed, 1 valid command left alone."
