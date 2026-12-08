@@ -63,6 +63,7 @@ fi
 SELF=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || { echo "FAIL: cannot cd to the book root" >&2; exit 2; }
 
+SRC_DIR="src"
 BASELINE_FILE="scripts/documented-commands.baseline"
 PMAT="${PMAT:-pmat}"
 JOBS="${JOBS:-}"
@@ -70,6 +71,21 @@ if [ -z "$JOBS" ]; then
     JOBS=$(nproc 2>/dev/null || echo 4)
     [ "$JOBS" -gt 8 ] 2>/dev/null && JOBS=8
 fi
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --src)       SRC_DIR="${2:?--src needs a directory}"; shift ;;
+        --baseline)  BASELINE_FILE="${2:?--baseline needs a file}"; shift ;;
+        --self-test) exec bash scripts/selftest-documented-commands.sh ;;
+        -h|--help)
+            echo "usage: $0 [--src DIR] [--baseline FILE] [--self-test]"
+            exit 0 ;;
+        *)
+            echo "FAIL: unknown argument '$1'" >&2
+            exit 2 ;;
+    esac
+    shift
+done
 
 if ! command -v "$PMAT" >/dev/null 2>&1; then
     echo "FAIL: '$PMAT' is not on PATH." >&2
@@ -79,29 +95,72 @@ if ! command -v "$PMAT" >/dev/null 2>&1; then
     exit 2
 fi
 
+if [ ! -d "$SRC_DIR" ]; then
+    echo "FAIL: no chapter directory at '$SRC_DIR'." >&2
+    exit 2
+fi
+
 echo "verifying documented commands against: $("$PMAT" --version 2>/dev/null | head -1)"
 
 # Extract candidate subcommand paths. One or two words after `pmat`, lowercase
 # and dash — enough to name a subcommand, short enough not to swallow arguments.
 # A leading `$ ` prompt is stripped; flags terminate the path.
+shopt -s nullglob
+MD_FILES=("$SRC_DIR"/*.md)
+shopt -u nullglob
+if [ "${#MD_FILES[@]}" -eq 0 ]; then
+    echo "FAIL: extracted 0 markdown files from $SRC_DIR/*.md." >&2
+    echo "  An empty corpus is a measurement failure, not a clean book." >&2
+    exit 2
+fi
+
 mapfile -t PATHS < <(
-    grep -rhoE '(^|\$ |[[:space:]])pmat +[a-z][a-z0-9-]*( +[a-z][a-z0-9-]*)?' src/*.md 2>/dev/null \
+    grep -rhoE '(^|\$ |[[:space:]])pmat +[a-z][a-z0-9-]*( +[a-z][a-z0-9-]*)?' "${MD_FILES[@]}" 2>/dev/null \
     | sed -E 's/^.*pmat +//' \
     | awk 'NF' | sort -u
 )
+
+if [ "${#PATHS[@]}" -eq 0 ]; then
+    echo "FAIL: extracted 0 subcommand paths from $SRC_DIR/*.md." >&2
+    echo "  An empty corpus is a measurement failure, not a clean book." >&2
+    exit 2
+fi
 
 RESULTS=$(mktemp)
 BAD_LIST=$(mktemp)
 trap 'rm -f "$RESULTS" "$BAD_LIST"' EXIT
 
+# JOBS must be a positive integer. Anything else is a configuration error, and
+# xargs would reject it after the sweep had already started.
+case "$JOBS" in
+    ''|*[!0-9]*|0)
+        echo "FAIL: JOBS must be a positive integer, got '$JOBS'." >&2
+        exit 2 ;;
+esac
+
 export DC_PMAT="$PMAT"
+# Capture xargs' own exit status. A worker that dies, or xargs refusing to run,
+# must never be mistaken for a clean sweep that happened to probe nothing.
+xrc=0
 printf '%s\0' "${PATHS[@]}" \
-    | xargs -0 -P "$JOBS" -n 16 "$SELF" --probe-batch > "$RESULTS"
+    | xargs -0 -P "$JOBS" -n 16 "$SELF" --probe-batch > "$RESULTS" || xrc=$?
+if [ "$xrc" -ne 0 ]; then
+    echo "FAIL: xargs exited $xrc while probing subcommand paths." >&2
+    echo "  A failed batch worker is a MEASUREMENT FAILURE, not a pass." >&2
+    exit 2
+fi
 
 awk -F'\t' '$1 == "BAD" { print $2 }' "$RESULTS" | sort > "$BAD_LIST"
 ok=$(awk -F'\t' '$1 == "OK" { c++ } END { print c + 0 }' "$RESULTS")
 bad=$(awk -F'\t' '$1 == "BAD" { c++ } END { print c + 0 }' "$RESULTS")
 total=$((ok + bad))
+
+# Fail closed: every extracted path must come back exactly once. A lost worker
+# result would otherwise shrink the denominator and let the ratchet pass.
+if [ "$total" -ne "${#PATHS[@]}" ]; then
+    echo "FAIL: probed $total of ${#PATHS[@]} path(s); lost worker result(s)" >&2
+    exit 2
+fi
 
 echo "  checked $total distinct subcommand path(s): $ok resolve, $bad do not"
 
@@ -111,8 +170,18 @@ if [ ! -f "$BASELINE_FILE" ]; then
     echo "    echo $bad > $BASELINE_FILE" >&2
     exit 2
 fi
-BASELINE=$(tr -dc '0-9' < "$BASELINE_FILE")
-[ -n "$BASELINE" ] || { echo "FAIL: $BASELINE_FILE holds no number." >&2; exit 2; }
+# Read the first bare number, ignoring '#' comments, and refuse malformed files.
+BASELINE=$(awk '
+    { sub(/#.*/, ""); gsub(/[[:space:]]/, "") }
+    $0 == "" { next }
+    /^[0-9]+$/ { print; exit }
+    { print "NAN"; exit }
+' "$BASELINE_FILE")
+case "$BASELINE" in
+    ""|NAN)
+        echo "FAIL: $BASELINE_FILE does not begin with a bare number." >&2
+        exit 2 ;;
+esac
 
 if [ "$bad" -gt "$BASELINE" ]; then
     echo >&2

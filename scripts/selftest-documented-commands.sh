@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# Self-test for documented-commands gate, missing-value flag classification,
+# and fail-closed Makefile quality targets.
+#
+# Proves the gates fail closed on:
+#   1. Empty chapter corpus (anti-vacuity: must exit 2, never 0)
+#   2. Commented baseline file ("0 # pmat 3.44.0" must NOT inflate to 3440)
+#   3. Nonexistent subcommand path (must exit 1 and name the path)
+#   4. Valid subcommand path (control: must stay exit 0)
+#   5. Clap missing-value error ("a value is required for") in flag gate
+#   6. Fail-closed Makefile lint-markdown (missing mdbook-linkcheck exits != 0)
+#      and dogfood-pmat (no "|| echo ... skipped" silent fallbacks)
+
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || { echo "FAIL: cannot cd to the book root" >&2; exit 2; }
+
+CMD_GATE="scripts/verify-documented-commands.sh"
+FLAG_GATE="scripts/verify-documented-flags.sh"
+PMAT="${PMAT:-pmat}"
+
+if ! command -v "$PMAT" >/dev/null 2>&1; then
+    echo "FAIL: '$PMAT' is not on PATH." >&2
+    exit 2
+fi
+
+WORK=$(mktemp -d "/tmp/pmat-book-cmd-selftest.XXXXXXXX") || exit 2
+cleanup() {
+    [[ -n "$WORK" && "$WORK" == /tmp/* ]] && rm -rf "$WORK"
+}
+trap cleanup EXIT INT TERM
+
+fails=0
+pass() { echo "  PASS [$1]: $2"; }
+fail() { echo "  FAIL [$1]: $2" >&2; fails=$((fails + 1)); }
+
+# 1. Empty corpus must fail closed with exit 2 (anti-vacuity)
+mkdir -p "$WORK/empty"
+printf '0\n' > "$WORK/zero.baseline"
+if bash "$CMD_GATE" --src "$WORK/empty" --baseline "$WORK/zero.baseline" >"$WORK/t1.log" 2>&1; then
+    fail "empty-corpus" "verify-documented-commands.sh exited 0 on empty corpus"
+else
+    st=$?
+    if [ "$st" -eq 2 ]; then
+        pass "empty-corpus" "exited 2 on 0 extracted paths"
+    else
+        fail "empty-corpus" "expected exit 2, got exit $st"
+    fi
+fi
+
+# 2. Commented baseline must not concatenate digits from comments (0 # pmat 3.44.0 -> NOT 3440)
+mkdir -p "$WORK/comment-src"
+cat > "$WORK/comment-src/ch.md" <<'EOF'
+```bash
+pmat nonexistent-comment-test
+```
+EOF
+printf '0 # measured against pmat 3.44.0\n' > "$WORK/comment.baseline"
+if bash "$CMD_GATE" --src "$WORK/comment-src" --baseline "$WORK/comment.baseline" >"$WORK/t2.log" 2>&1; then
+    fail "commented-baseline" "gate passed on 1 bad command (comment digits inflated ceiling!)"
+else
+    st=$?
+    if [ "$st" -eq 1 ]; then
+        pass "commented-baseline" "rejected bad command without inflating baseline from comments"
+    else
+        fail "commented-baseline" "expected exit 1, got exit $st"
+    fi
+fi
+
+# 3. Nonexistent subcommand must fail (exit 1) and print the path
+if grep -qF "nonexistent-comment-test" "$WORK/t2.log"; then
+    pass "names-bad-subcmd" "gate printed the unresolvable subcommand path"
+else
+    fail "names-bad-subcmd" "gate did not name nonexistent-comment-test"
+fi
+
+# 4. Control: valid subcommand stays green at baseline 0
+mkdir -p "$WORK/valid-src"
+cat > "$WORK/valid-src/ch.md" <<'EOF'
+```bash
+pmat analyze complexity --path .
+```
+EOF
+if bash "$CMD_GATE" --src "$WORK/valid-src" --baseline "$WORK/zero.baseline" >"$WORK/t4.log" 2>&1; then
+    pass "valid-control" "valid subcommand stayed green at baseline 0"
+else
+    fail "valid-control" "valid subcommand failed (exit $?)"
+fi
+
+# 5. Missing-value clap error must be classified as PARSE failure, not RAN
+mkdir -p "$WORK/missing-val-src"
+cat > "$WORK/missing-val-src/ch.md" <<'EOF'
+```bash
+pmat analyze complexity --top-files
+```
+EOF
+if bash "$FLAG_GATE" --src "$WORK/missing-val-src" --baseline "$WORK/zero.baseline" >"$WORK/t5.log" 2>&1; then
+    fail "missing-value-clap" "flag gate passed on missing flag value (--top-files with no arg)"
+else
+    st=$?
+    if [ "$st" -eq 1 ] && grep -q "PARSE_FAILURES=1 " "$WORK/t5.log"; then
+        pass "missing-value-clap" "flag gate classified missing-value clap error as PARSE_FAILURES=1"
+    else
+        fail "missing-value-clap" "expected exit 1 with PARSE_FAILURES=1, got exit $st"
+    fi
+fi
+
+# 6. Makefile lint-markdown must fail closed when mdbook-linkcheck is absent
+mkdir -p "$WORK/no-linkcheck-bin"
+# Provide minimal POSIX utilities without mdbook-linkcheck
+if env PATH="/usr/bin:/bin" make lint-markdown >"$WORK/t6.log" 2>&1; then
+    # Only a failure if mdbook-linkcheck is actually absent from /usr/bin:/bin
+    if ! env PATH="/usr/bin:/bin" command -v mdbook-linkcheck >/dev/null 2>&1; then
+        fail "lint-markdown-fail-closed" "make lint-markdown exited 0 when mdbook-linkcheck was absent"
+    else
+        pass "lint-markdown-fail-closed" "mdbook-linkcheck present in system PATH"
+    fi
+else
+    pass "lint-markdown-fail-closed" "make lint-markdown failed closed when mdbook-linkcheck absent"
+fi
+
+# 7. Makefile dogfood-pmat must not swallow pmat failures with "skipped" fallbacks
+if awk '/^dogfood-pmat:/,/^$/' Makefile | grep -q 'skipped'; then
+    fail "dogfood-pmat-fail-closed" "Makefile dogfood-pmat still masks command failures with skipped fallbacks"
+else
+    pass "dogfood-pmat-fail-closed" "Makefile dogfood-pmat fails closed without skipped fallbacks"
+fi
+
+echo ""
+if [ "$fails" -ne 0 ]; then
+    echo "FAIL: $fails self-test assertion(s) failed." >&2
+    exit 1
+fi
+echo "PASS: all 7 documented-commands / gate-hardening assertions passed."

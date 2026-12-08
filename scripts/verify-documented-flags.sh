@@ -126,26 +126,30 @@ probe_single_cmd() {
         err_content=$(<"$errf")
     fi
 
+    # Classify against the WHOLE stderr, never a truncation of it: `--debug`
+    # commands emit hundreds of bytes of tracing before clap's verdict.
+    hasline() { [ -s "$errf" ] && grep -qF -- "$1" "$errf"; }
+
     class=""; verdict="OK"
     case "$status" in
         250) verdict="LEAK"; class="unquotable" ;;
         124|137) verdict="TIMEOUT"; class="timeout" ;;
         2)
             verdict="PARSE"
-            if   [[ "$err_content" == *"unrecognized subcommand"* ]];                          then class="unrecognized-subcommand"
-            elif [[ "$err_content" == *"unexpected argument"* ]];                              then class="unexpected-argument"
-            elif [[ "$err_content" == *"one of the values isn't valid for an argument"* ]];    then class="invalid-value"
-            elif [[ "$err_content" == *"invalid value"* ]];                                    then class="invalid-value"
-            elif [[ "$err_content" == *"one or more required arguments were not provided"* ]]; then class="missing-required"
-            elif [[ "$err_content" == *"a subcommand is required but one was not provided"* ]]; then class="missing-subcommand"
-            elif [[ "$err_content" == *"cannot be used with one or more of the other"* ]];     then class="conflicting-arguments"
-            elif [[ "$err_content" == *"equal sign is needed when assigning values"* ]];       then class="needs-equals"
-            elif [[ "$err_content" == *"unexpected value for one of the arguments"* ]];        then class="too-many-values"
-            elif [[ "$err_content" == *"more values required for one of the arguments"* ]];    then class="too-few-values"
-            elif [[ "$err_content" == *"wrong number of values was provided"* ]];              then class="wrong-value-count"
-            elif [[ "$err_content" == *"invalid UTF-8 was detected"* ]];                       then class="invalid-utf8"
-            elif [[ "$err_content" == *"Usage:"* && "$err_content" != *"error:"* ]];           then class="missing-subcommand"
-            else verdict="RAN"; class="exit2-app-error"
+            if   hasline "unrecognized subcommand";                          then class="unrecognized-subcommand"
+            elif hasline "unexpected argument";                              then class="unexpected-argument"
+            elif hasline "one of the values isn't valid for an argument";    then class="invalid-value"
+            elif hasline "invalid value";                                    then class="invalid-value"
+            elif hasline "a value is required for";                          then class="missing-value"
+            elif hasline "one or more required arguments were not provided"; then class="missing-required"
+            elif hasline "a subcommand is required but one was not provided"; then class="missing-subcommand"
+            elif hasline "cannot be used with one or more of the other";     then class="conflicting-arguments"
+            elif hasline "equal sign is needed when assigning values";       then class="needs-equals"
+            elif hasline "unexpected value for one of the arguments";        then class="too-many-values"
+            elif hasline "more values required for one of the arguments";    then class="too-few-values"
+            elif hasline "wrong number of values was provided";              then class="wrong-value-count"
+            elif hasline "invalid UTF-8 was detected";                       then class="invalid-utf8"
+            elif hasline "Usage:" && ! hasline "error:";                     then class="missing-subcommand"
             fi ;;
         0) verdict="OK"; class="ok" ;;
         *) verdict="RAN"; class="exit${status}" ;;
@@ -273,7 +277,14 @@ fi
 WORKROOT=$(mktemp -d "${TMPDIR:-/tmp}/pmat-book-flags.XXXXXXXX") || exit 2
 # Kill the whole process group on the way out: --execute starts daemons and
 # servers, and `timeout` only reaps the direct child.
-cleanup() { trap - EXIT; kill -- -$$ 2>/dev/null; rm -rf "$WORKROOT"; }
+cleanup() {
+    trap - EXIT
+    kill -- -$$ 2>/dev/null
+    # parse mode made the shared fixture read-only (see the probe section);
+    # restore write bits so the tree can be removed.
+    chmod -R u+w "$WORKROOT/fixture" 2>/dev/null || true
+    rm -rf "$WORKROOT"
+}
 trap cleanup EXIT INT TERM
 
 CORPUS="$WORKROOT/corpus.tsv"
@@ -350,6 +361,15 @@ printf 'fn main() {\n    println!("fixture");\n}\n' > "$FIXTURE/src/main.rs"
 ( cd "$FIXTURE" && git init -q . && git add -A && \
   git -c user.email=book@example.com -c user.name=book commit -qm fixture ) >/dev/null 2>&1
 
+# READ-ONLY FIXTURE IN PARSE MODE. Every parse-mode probe runs `--help` against
+# this one SHARED fixture, in parallel, with no per-command copy. That is only
+# sound if no probe can write to it, and "it is assumed that --help does not
+# write" is exactly the kind of assumption this gate exists to not make. So the
+# fixture is made read-only before the sweep: a probe that tries to write now
+# fails loudly instead of racing its siblings. Execute mode copies the fixture
+# per command and is left writable.
+[ "$MODE" = "parse" ] && chmod -R a-w "$FIXTURE"
+
 export PF_MODE="$MODE" PF_TIMEOUT="$TIMEOUT" PF_PMAT="$PMAT" \
        PF_RUNROOT="$WORKROOT/run" PF_FIXTURE="$FIXTURE"
 
@@ -367,6 +387,14 @@ if [ "$sweep_status" -eq 124 ] || [ "$sweep_status" -eq 137 ]; then
     echo >&2
     echo "FAIL: the sweep exceeded its ${BUDGET}s budget with $probed/$n command(s) probed." >&2
     echo "  This is a MEASUREMENT FAILURE, not a pass. Raise --budget or --jobs." >&2
+    exit 2
+fi
+# Fail closed on a worker that died, whether or not its lines were written: a
+# nonzero xargs status means the sweep cannot be trusted as complete.
+if [ "$sweep_status" -ne 0 ]; then
+    echo >&2
+    echo "FAIL: xargs exited $sweep_status with $probed/$n command(s) probed." >&2
+    echo "  A failed probe worker is a MEASUREMENT FAILURE. Refusing to report a count." >&2
     exit 2
 fi
 if [ "$probed" -ne "$n" ]; then
