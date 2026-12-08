@@ -51,9 +51,11 @@
 #
 # CLASSIFICATION — THE PART THAT DECIDES WHETHER THIS IS SIGNAL OR NOISE
 #
-#   exit 2 + `error:` on stderr   PARSE FAILURE. clap could not read the line.
+#   exit 2 + a clap message       PARSE FAILURE. clap could not read the line.
 #   exit 2 + a `Usage:` block     PARSE FAILURE. How clap renders a missing
 #                                 required subcommand (`pmat analyze`).
+#   exit 2 + any other message    RAN (exit2-app-error). pmat exited 2 for its own
+#                                 reasons; listed in a NOTICE, never counted.
 #   exit 124                      TIMEOUT. Reported, never counted as a parse
 #                                 failure — a command that hangs, parsed fine.
 #   exit 1 (or any other)         NOT A FAILURE. A command can parse perfectly
@@ -85,7 +87,7 @@ set -uo pipefail
 # Re-entrant: xargs fans out by re-invoking this script. Handled before
 # anything else so the worker pays for none of the setup.
 probe_single_cmd() {
-    local cmd="$1" errf="$2" rundir="" status class verdict err err_content
+    local cmd="$1" errf="$2" rundir="" status class verdict err err_content err_line line
     # Defence in depth. The extractor drops shell substitution, variables and
     # metasyntax; if any leaks through, refuse rather than eval it.
     case "$cmd" in
@@ -128,7 +130,9 @@ probe_single_cmd() {
 
     # Classify against the WHOLE stderr, never a truncation of it: `--debug`
     # commands emit hundreds of bytes of tracing before clap's verdict.
-    hasline() { [ -s "$errf" ] && grep -qF -- "$1" "$errf"; }
+    # In-shell substring match, so no grep fork per classified error. When stderr
+    # is empty, err_content is "" and every match is false.
+    hasline() { [[ "$err_content" == *"$1"* ]]; }
 
     class=""; verdict="OK"
     case "$status" in
@@ -150,16 +154,24 @@ probe_single_cmd() {
             elif hasline "wrong number of values was provided";              then class="wrong-value-count"
             elif hasline "invalid UTF-8 was detected";                       then class="invalid-utf8"
             elif hasline "Usage:" && ! hasline "error:";                     then class="missing-subcommand"
+            else verdict="RAN"; class="exit2-app-error"
             fi ;;
         0) verdict="OK"; class="ok" ;;
         *) verdict="RAN"; class="exit${status}" ;;
     esac
 
-    # Show clap's verdict, not the first line of a tracing preamble.
+    # Show clap's verdict, not the first line of a tracing preamble: the first
+    # line carrying `error:`, else the whole stderr. Shell expansion only.
     err=""
     if [ -n "$err_content" ]; then
-        err=$(grep -m1 -F 'error:' "$errf" 2>/dev/null | tr '\t\n' '  ' | cut -c1-200)
-        [ -n "$err" ] || err=$(tr '\t\n' '  ' < "$errf" | cut -c1-200)
+        err_line=""
+        while IFS= read -r line || [ -n "$line" ]; do
+            case "$line" in *'error:'*) err_line="$line"; break ;; esac
+        done < "$errf"
+        [ -n "$err_line" ] || err_line="$err_content"
+        err=${err_line//$'\t'/ }
+        err=${err//$'\n'/ }
+        err=${err:0:200}
     fi
 
     printf '%s\t%s\t%s\t%s\t%s\n' "$verdict" "$status" "$class" "$cmd" "$err"
@@ -247,6 +259,16 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+
+# An explicitly named comparison report must be usable. If it is missing,
+# unreadable or empty, refuse now: a silent fallback to a derived comparison
+# tree would print a regression diff the caller did not ask for.
+if [ -n "$COMPARE_REPORT" ] && { [ ! -s "$COMPARE_REPORT" ] || [ ! -r "$COMPARE_REPORT" ]; }; then
+    echo "FAIL: --compare-report '$COMPARE_REPORT' is missing, unreadable or empty." >&2
+    echo "  An explicit comparison report that cannot be read is a MEASUREMENT FAILURE." >&2
+    echo "  Refusing to fall back to deriving a comparison tree." >&2
+    exit 2
+fi
 
 if [ "$MODE" = "parse" ]; then
     : "${TIMEOUT:=15}"; : "${BUDGET:=300}"
@@ -361,13 +383,15 @@ printf 'fn main() {\n    println!("fixture");\n}\n' > "$FIXTURE/src/main.rs"
 ( cd "$FIXTURE" && git init -q . && git add -A && \
   git -c user.email=book@example.com -c user.name=book commit -qm fixture ) >/dev/null 2>&1
 
-# READ-ONLY FIXTURE IN PARSE MODE. Every parse-mode probe runs `--help` against
-# this one SHARED fixture, in parallel, with no per-command copy. That is only
-# sound if no probe can write to it, and "it is assumed that --help does not
-# write" is exactly the kind of assumption this gate exists to not make. So the
-# fixture is made read-only before the sweep: a probe that tries to write now
-# fails loudly instead of racing its siblings. Execute mode copies the fixture
-# per command and is left writable.
+# WRITE-PROTECTED FIXTURE IN PARSE MODE. Every parse-mode probe runs `--help`
+# against this one SHARED fixture, in parallel, with no per-command copy. `chmod
+# a-w` guards that fixture against ACCIDENTAL writes by a non-root probe: the
+# common write becomes a permission error instead of a race between siblings.
+# It is not a sandbox. Root ignores write bits, so as root a probe can still
+# write, and this script does not detect that. A probe that fails with any
+# status other than 2 is classified RAN (exit<N>), not a parse failure, so a
+# write error does not reach the count. Execute mode copies the fixture per
+# command and is left writable.
 [ "$MODE" = "parse" ] && chmod -R a-w "$FIXTURE"
 
 export PF_MODE="$MODE" PF_TIMEOUT="$TIMEOUT" PF_PMAT="$PMAT" \
@@ -508,7 +532,7 @@ report_failures() {
     awk -F'\t' '$1 == "PARSE" { print $4 "\t" $3 "\t" $5 }' "$RESULTS" | sort > "$WORKROOT/bad.tsv"
 
     local tree extra=""
-    if [ -n "$COMPARE_REPORT" ] && [ -s "$COMPARE_REPORT" ]; then
+    if [ -n "$COMPARE_REPORT" ]; then   # validated as usable at startup
         awk -F'\t' '$1 == "PARSE" { print $4 }' "$COMPARE_REPORT" | sort > "$WORKROOT/before.set"
         cut -f1 "$WORKROOT/bad.tsv" | sort > "$WORKROOT/now.set"
         comm -23 "$WORKROOT/now.set" "$WORKROOT/before.set" > "$WORKROOT/new.set"
