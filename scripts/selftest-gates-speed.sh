@@ -216,6 +216,7 @@ orig=$(<scripts/verify-documented-commands.sh)
 
 # Mutant A: the worker silently drops the result for one path. The replacement
 # deliberately avoids '&', which bash 5.2 expands inside ${var/pat/rep}.
+# shellcheck disable=SC2016
 drop=${orig/'for p in "$@"; do'/'for p in "$@"; do [ "$p" != "analyze complexity" ] || continue;'}
 printf '%s\n' "$drop" > "$lost/scripts/verify-documented-commands.sh"
 chmod +x "$lost/scripts/verify-documented-commands.sh"
