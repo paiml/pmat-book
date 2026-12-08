@@ -65,6 +65,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.." || { echo "FAIL: cannot cd to the book ro
 
 SRC_DIR="src"
 BASELINE_FILE="scripts/documented-commands.baseline"
+REPORT=""
 PMAT="${PMAT:-pmat}"
 JOBS="${JOBS:-}"
 if [ -z "$JOBS" ]; then
@@ -76,9 +77,10 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --src)       SRC_DIR="${2:?--src needs a directory}"; shift ;;
         --baseline)  BASELINE_FILE="${2:?--baseline needs a file}"; shift ;;
+        --report)    REPORT="${2:?--report needs a file}"; shift ;;
         --self-test) exec bash scripts/selftest-documented-commands.sh ;;
         -h|--help)
-            echo "usage: $0 [--src DIR] [--baseline FILE] [--self-test]"
+            echo "usage: $0 [--src DIR] [--baseline FILE] [--report FILE] [--self-test]"
             exit 0 ;;
         *)
             echo "FAIL: unknown argument '$1'" >&2
@@ -163,6 +165,15 @@ if [ "$total" -ne "${#PATHS[@]}" ]; then
 fi
 
 echo "  checked $total distinct subcommand path(s): $ok resolve, $bad do not"
+
+# The full per-path verdict, one `VERDICT<TAB>path` line each, sorted. Workers
+# finish in whatever order xargs schedules them, so the sort is what makes two
+# sweeps comparable line for line. Written only after the completeness check
+# above, so a report never certifies a sweep that lost a result.
+if [ -n "$REPORT" ]; then
+    awk -F'\t' '{ printf "%s\t%s\n", $1, $2 }' "$RESULTS" | sort > "$REPORT" || exit 2
+    echo "  report: $REPORT"
+fi
 
 if [ ! -f "$BASELINE_FILE" ]; then
     echo "FAIL: no baseline at $BASELINE_FILE." >&2

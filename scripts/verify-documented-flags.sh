@@ -260,11 +260,13 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-# An explicitly named comparison report must be usable. If it is missing,
-# unreadable or empty, refuse now: a silent fallback to a derived comparison
-# tree would print a regression diff the caller did not ask for.
-if [ -n "$COMPARE_REPORT" ] && { [ ! -s "$COMPARE_REPORT" ] || [ ! -r "$COMPARE_REPORT" ]; }; then
-    echo "FAIL: --compare-report '$COMPARE_REPORT' is missing, unreadable or empty." >&2
+# An explicitly named comparison report must be usable. If it is missing, not a
+# regular file, unreadable or empty, refuse now: a silent fallback to a derived
+# comparison tree would print a regression diff the caller did not ask for. A
+# directory passes -s and -r, and awk then reads nothing from it, so -f is the
+# test that rules it out.
+if [ -n "$COMPARE_REPORT" ] && { [ ! -f "$COMPARE_REPORT" ] || [ ! -s "$COMPARE_REPORT" ] || [ ! -r "$COMPARE_REPORT" ]; }; then
+    echo "FAIL: --compare-report '$COMPARE_REPORT' is missing, not a regular file, unreadable or empty." >&2
     echo "  An explicit comparison report that cannot be read is a MEASUREMENT FAILURE." >&2
     echo "  Refusing to fall back to deriving a comparison tree." >&2
     exit 2
