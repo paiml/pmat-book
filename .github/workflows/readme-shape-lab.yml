@@ -24,6 +24,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Exact version pin (=0.76.1) for deterministic LAB runs; unlike PMAT_VERSION in test.yml,
+      # this LAB tool has no automated freshness check yet (tracked on #77).
       - name: install pv-readme
         run: cargo install aprender-contracts-cli --version "=0.76.1" --bin pv-readme --locked
 

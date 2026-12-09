@@ -13,8 +13,8 @@ on:
     - cron: '17 5 * * 1'
 
 env:
-  # Single source of the pmat under test (read by pmat-pin-freshness.yml). 3.47.0 is the
-  # current crates.io max_stable_version for pmat.
+  # Pinned pmat version for test.yml (read by pmat-pin-freshness.yml; pmat-dogfood.yml
+  # maintains its own pin separately). 3.47.0 was crates.io max_stable_version when pinned (2026-12).
   PMAT_VERSION: "3.47.0"
 
 jobs:
