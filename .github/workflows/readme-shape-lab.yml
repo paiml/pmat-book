@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: install pv-readme
-        run: cargo install pv-readme --locked
+        run: cargo install aprender-contracts-cli --version "=0.76.1" --bin pv-readme --locked
 
       - name: pv-readme --check
         run: pv-readme --check

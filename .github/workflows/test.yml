@@ -13,9 +13,9 @@ on:
     - cron: '17 5 * * 1'
 
 env:
-  # Single source of the pmat under test (read by pmat-pin-freshness.yml). 3.44.0 is the
-  # crates.io max_stable_version the floating install resolved when this was pinned.
-  PMAT_VERSION: "3.44.0"
+  # Single source of the pmat under test (read by pmat-pin-freshness.yml). 3.47.0 is the
+  # current crates.io max_stable_version for pmat.
+  PMAT_VERSION: "3.47.0"
 
 jobs:
   documented-commands:
