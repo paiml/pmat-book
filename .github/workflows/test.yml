@@ -49,6 +49,12 @@ jobs:
       # fails, the result of the next two proves nothing.
       run: make test-flags-selftest
 
+    - name: The speed gates' equivalence and fail-closed claims must hold
+      # Same reason as the step above: the claims the speed-up rests on (diffs
+      # name only new failures, JOBS=1 == JOBS=4, exit 2 is not a parse failure,
+      # --compare-report fails closed) are asserted, not assumed.
+      run: make test-gates-speed
+
     - name: Every documented command must exist
       run: bash scripts/verify-documented-commands.sh
 

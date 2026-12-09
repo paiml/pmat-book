@@ -3,7 +3,7 @@
 
 .PHONY: all build serve test clean lint validate help install-deps \
         test-commands test-commands-selftest test-flags test-flags-lower \
-        test-flags-deep test-flags-selftest test-gates lint-shell
+        test-flags-deep test-flags-selftest test-gates-speed test-gates lint-shell
 
 # Default target
 all: validate build
@@ -36,6 +36,7 @@ help:
 	@echo "  make test-flags-deep   - ...by running each one for real (slower, finds"
 	@echo "                           missing-required-argument, which --help hides)"
 	@echo "  make test-flags-selftest - Prove the flag gate can go red (mutation test)"
+	@echo "  make test-gates-speed  - Prove the speed gates' equivalence and fail-closed claims"
 	@echo "  make lint-shell        - shellcheck every gate script"
 	@echo ""
 	@echo "🎨 CODE QUALITY:"
@@ -380,5 +381,11 @@ lint-shell:
 test-commands-selftest:
 	@bash scripts/selftest-documented-commands.sh
 
-test-gates: lint-shell test-commands-selftest test-flags test-commands test-flags-selftest
+# Equivalence and fail-closed assertions for the speed-related gate paths: diff
+# reports name only new failures, JOBS=1 == JOBS=4 over a multi-batch corpus,
+# exit 2 is never counted as a parse failure, and --compare-report fails closed.
+test-gates-speed:
+	@bash scripts/selftest-gates-speed.sh
+
+test-gates: lint-shell test-commands-selftest test-flags test-commands test-flags-selftest test-gates-speed
 	@echo "✅ All poka-yoke gates passed"
