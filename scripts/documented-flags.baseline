@@ -2,9 +2,11 @@
 # Parse failures under `bash scripts/verify-documented-flags.sh` (the default,
 # hermetic, --help-probing mode). Down-only.
 #
-# Ratcheted from 134 to 116 when PMAT_VERSION moved from 3.44.0 to 3.47.0
-# (measured against pmat 3.47.0 over 1012 distinct commands extracted from src/*.md).
-# Previously measured 2026-08-25 against pmat 3.32.0 over 1037 distinct commands.
+# Measured 2026-12-09 against pmat 3.47.0 over 1012 distinct commands extracted
+# from src/*.md (coupled to PMAT_VERSION in .github/workflows/test.yml; re-measure
+# with `make test-flags-lower` whenever PMAT_VERSION or book chapters change,
+# because slack in a ratchet is room for a regression to hide in).
+# Earlier baseline (134) was set on the 2026-08-25 1037-command corpus under pmat 3.32.0–3.44.0.
 #
 # This is NOT the same number as scripts/documented-commands.baseline. That one
 # counts subcommand PATHS that do not resolve; this one counts whole command
