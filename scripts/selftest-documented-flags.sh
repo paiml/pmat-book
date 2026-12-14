@@ -203,6 +203,11 @@ EX1="$WORK/ex1"; mkdir -p "$EX1"; echo 0 > "$WORK/ex1-base"
 printf '```bash\npmat analyze complexity --path . --selftest-exit1\n```\n' > "$EX1/ex1.md"
 PMAT="$WRAP" bash "$GATE" --execute --src "$EX1" --baseline "$WORK/ex1-base" --jobs 1 > "$LOG" 2>&1; st=$?
 if [ "$st" -eq 0 ] && grep -qF -- "1 ran-and-exited-nonzero" "$LOG"; then echo "  execute-exit1 [--execute]: exit 0, counted as RAN (main's rule)"; else echo "  EXECUTE EXIT 1 NOT COUNTED AS MAIN DOES: expected exit 0 and RAN, got $st" >&2; kf=1; fi
+# --execute: an exit-2 application error nobody recognises is RAN (exit 0) and listed in a NOTICE, as on main. Fails at 9d1453c: no NOTICE.
+EX2="$WORK/ex2"; mkdir -p "$EX2"; echo 0 > "$WORK/ex2-base"
+printf '\x60\x60\x60bash\npmat analyze complexity --path . --selftest-cfgerr\n\x60\x60\x60\n' > "$EX2/ex2.md"
+PMAT="$WRAP" bash "$GATE" --execute --src "$EX2" --baseline "$WORK/ex2-base" --jobs 1 > "$LOG" 2>&1; st=$?
+if [ "$st" -eq 0 ] && grep -qF -- "NOTICE: 1 command(s) exited 2" "$LOG" && grep -qF -- "--selftest-cfgerr" "$LOG"; then echo "  execute-exit2-notice [--execute]: exit 0, counted as RAN, NOTICE names it (main's rule)"; else echo "  EXECUTE EXIT 2 SILENT [--execute]: expected exit 0 and a NOTICE naming the command, got $st" >&2; kf=1; fi
 [ "${kf:-0}" -eq 0 ] || { echo "FAIL: killed-probe case(s) failed." >&2; exit 1; }
 
 echo
