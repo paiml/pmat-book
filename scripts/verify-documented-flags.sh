@@ -58,11 +58,7 @@
 #                                 reasons; listed in a NOTICE, never counted.
 #   exit 124                      TIMEOUT. Reported, never counted as a parse
 #                                 failure — a command that hangs, parsed fine.
-#   exit 1 (or any other)         NOT A FAILURE. A command can parse perfectly
-#                                 and exit 1 because a quality gate tripped or
-#                                 a fixture is absent. Conflating the two would
-#                                 make this gate noisy, and a noisy gate is
-#                                 ignored. That is the whole design constraint.
+#   137 at its deadline: TIMEOUT. Every other status (1, 101, a signal): UNMEASURED.
 #
 # stderr is never discarded. The classification depends on it, and so does the
 # operator: every failure is reported with the message that caused it.
