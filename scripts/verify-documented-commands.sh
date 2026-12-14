@@ -115,6 +115,15 @@ if [ "${#MD_FILES[@]}" -eq 0 ]; then
     echo "  An empty corpus is a measurement failure, not a clean book." >&2
     exit 2
 fi
+# An unreadable chapter is unmeasured, not clean. grep's stderr is discarded
+# below and mapfile does not report its status, so refuse here, by name.
+for f in "${MD_FILES[@]}"; do
+    if [ ! -r "$f" ]; then
+        echo "FAIL: cannot read chapter '$f'." >&2
+        echo "  A chapter that cannot be read is not measured. Refusing to pass." >&2
+        exit 2
+    fi
+done
 
 mapfile -t PATHS < <(
     grep -rhoE '(^|\$ |[[:space:]])pmat +[a-z][a-z0-9-]*( +[a-z][a-z0-9-]*)?' "${MD_FILES[@]}" 2>/dev/null \

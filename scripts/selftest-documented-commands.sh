@@ -10,6 +10,8 @@
 #   5. Clap missing-value error ("a value is required for") in flag gate
 #   6. Fail-closed Makefile lint-markdown (missing mdbook-linkcheck exits != 0)
 #      and dogfood-pmat (no "|| echo ... skipped" silent fallbacks)
+#   8. Unreadable chapter must fail closed (exit 2, file named), not be
+#      silently skipped while the readable chapters pass
 
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || { echo "FAIL: cannot cd to the book root" >&2; exit 2; }
@@ -125,9 +127,34 @@ else
     pass "dogfood-pmat-fail-closed" "Makefile dogfood-pmat fails closed without skipped fallbacks"
 fi
 
+# 8. An unreadable chapter is unmeasured, not clean. A readable chapter with a
+#    valid command must not let the gate pass while the other chapter is skipped.
+#    Mode 000 is unreadable to a non-root test user; under root it is readable,
+#    and this case would then not exercise the fix.
+mkdir -p "$WORK/unreadable-src"
+cat > "$WORK/unreadable-src/ok.md" <<'EOF'
+```bash
+pmat analyze complexity --path .
+```
+EOF
+cat > "$WORK/unreadable-src/locked.md" <<'EOF'
+```bash
+pmat nonexistent-unreadable-test
+```
+EOF
+chmod 000 "$WORK/unreadable-src/locked.md"
+bash "$CMD_GATE" --src "$WORK/unreadable-src" --baseline "$WORK/zero.baseline" >"$WORK/t8.log" 2>&1
+st=$?
+chmod 644 "$WORK/unreadable-src/locked.md"
+if [ "$st" -eq 2 ] && grep -q "locked.md" "$WORK/t8.log"; then
+    pass "unreadable-chapter" "exited 2 and named the unreadable chapter"
+else
+    fail "unreadable-chapter" "expected exit 2 naming locked.md, got exit $st"
+fi
+
 echo ""
 if [ "$fails" -ne 0 ]; then
     echo "FAIL: $fails self-test assertion(s) failed." >&2
     exit 1
 fi
-echo "PASS: all 7 documented-commands / gate-hardening assertions passed."
+echo "PASS: all 8 documented-commands / gate-hardening assertions passed."
