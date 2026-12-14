@@ -54,12 +54,13 @@
 #   exit 2 + a clap message       PARSE FAILURE. clap could not read the line.
 #   exit 2 + a `Usage:` block     PARSE FAILURE. How clap renders a missing
 #                                 required subcommand (`pmat analyze`).
-#   exit 2 + any other message    UNMEASURED (exit2-app-error). --help exits 0 for
-#                                 every real command, so this is a broken pmat or a
-#                                 config error: the run fails and counts nothing.
-#   exit 124                      TIMEOUT. Never counted as a parse failure, and never
-#                                 a pass: any timeout fails the run, baseline untouched.
-#   137 at its deadline: TIMEOUT. Every other status (1, 101, a signal): UNMEASURED.
+#   exit 2 + any other message    parse: UNMEASURED (exit2-app-error), the run fails.
+#                                 --execute: RAN, counted, never a failure (as on main).
+#   exit 124                      TIMEOUT. Never a parse failure, never a pass. Parse
+#                                 mode: any timeout fails the run. --execute: counted only.
+#   137 at its deadline           TIMEOUT. Under --execute every 137 is a TIMEOUT.
+#                                 Parse mode: any other 137, and every other status
+#                                 (1, 101, a signal), is UNMEASURED. --execute: RAN.
 #
 # stderr is never discarded. The classification depends on it, and so does the
 # operator: every failure is reported with the message that caused it.
@@ -84,7 +85,7 @@ set -uo pipefail
 # Re-entrant: xargs fans out by re-invoking this script. Handled before
 # anything else so the worker pays for none of the setup.
 probe_single_cmd() {
-    local cmd="$1" errf="$2" rundir="" status class verdict err err_content err_line line
+    local cmd="$1" errf="$2" rundir="" status class verdict err err_content
     # Defence in depth. The extractor drops shell substitution, variables and
     # metasyntax; if any leaks through, refuse rather than eval it.
     case "$cmd" in
@@ -130,11 +131,12 @@ probe_single_cmd() {
     hasline() { [[ "$err_content" == *"$1"* ]]; }
 
     class=""; verdict="OK"
+    miss=UNMEASURED; [ "$PF_MODE" = execute ] && miss=RAN   # --execute: main's rule
     case "$status" in
         250) verdict="LEAK"; class="unquotable" ;;
         124) verdict="TIMEOUT"; class="timeout" ;;
         # 137 is timeout's own -k KILL (the deadline) or an external SIGKILL (OOM).
-        137) if [ "$elapsed" -ge $((PF_TIMEOUT * 1000000)) ]; then verdict="TIMEOUT"; class="timeout"; else verdict="UNMEASURED"; class="killed-not-deadline"; fi ;;
+        137) if [ "$PF_MODE" = execute ] || [ "$elapsed" -ge $((PF_TIMEOUT * 1000000)) ]; then verdict="TIMEOUT"; class="timeout"; else verdict="$miss"; class="killed-not-deadline"; fi ;;
         2)
             verdict="PARSE"
             if   hasline "unrecognized subcommand";                          then class="unrecognized-subcommand"
@@ -142,7 +144,8 @@ probe_single_cmd() {
             elif hasline "one of the values isn't valid for an argument";    then class="invalid-value"
             elif hasline "invalid value";                                    then class="invalid-value"
             elif hasline "a value is required for";                          then class="missing-value"
-            elif hasline "one or more required arguments were not provided" || hasline "the following required arguments were not provided"; then class="missing-required"
+            elif hasline "one or more required arguments were not provided"; then class="missing-required"
+            elif [ "$PF_MODE" = parse ] && hasline "the following required arguments were not provided"; then class="missing-required"
             elif hasline "a subcommand is required but one was not provided"; then class="missing-subcommand"
             elif hasline "cannot be used with one or more of the other";     then class="conflicting-arguments"
             elif hasline "equal sign is needed when assigning values";       then class="needs-equals"
@@ -151,23 +154,17 @@ probe_single_cmd() {
             elif hasline "wrong number of values was provided";              then class="wrong-value-count"
             elif hasline "invalid UTF-8 was detected";                       then class="invalid-utf8"
             elif hasline "Usage:" && ! hasline "error:";                     then class="missing-subcommand"
-            else verdict="UNMEASURED"; class="exit2-app-error"
+            else verdict="$miss"; class="exit2-app-error"
             fi ;;
         0) verdict="OK"; class="ok" ;;
-        *) verdict="UNMEASURED"; class="status-${status}" ;;  # measured statuses are 0 and 2 only (real-book histogram); any other status is not a measurement
+        *) verdict="$miss"; class="status-${status}" ;;
     esac
 
-    # Show clap's verdict (the first `error:` line), not a tracing preamble.
+    # Show clap's verdict, not the first line of a tracing preamble.
     err=""
-    if [ -n "$err_content" ]; then
-        err_line=""
-        while IFS= read -r line || [ -n "$line" ]; do
-            case "$line" in *'error:'*) err_line="$line"; break ;; esac
-        done < "$errf"
-        [ -n "$err_line" ] || err_line="$err_content"
-        err=${err_line//$'\t'/ }
-        err=${err//$'\n'/ }
-        err=${err:0:200}
+    if [ -s "$errf" ]; then
+        err=$(grep -m1 -F 'error:' "$errf" 2>/dev/null | tr '\t\n' '  ' | cut -c1-200)
+        [ -n "$err" ] || err=$(tr '\t\n' '  ' < "$errf" | cut -c1-200)
     fi
 
     printf '%s\t%s\t%s\t%s\t%s\n' "$verdict" "$status" "$class" "$cmd" "$err"
@@ -218,7 +215,7 @@ verify-documented-flags.sh — every pmat command this book prints must PARSE.
                      did NOT fail in DIR. Auto-derived from git HEAD when
                      scanning the default src/ inside a work tree.
   --no-ratchet       measure and report; skip the baseline comparison entirely
-  --lower            rewrite the baseline when the count improved (refused after any timeout)
+  --lower            rewrite the baseline when the count improved (parse mode: refused after any timeout)
   --list             print the extracted corpus and exit; probe nothing
   -h, --help         this text
 
@@ -279,7 +276,8 @@ if ! command -v "$PMAT" >/dev/null 2>&1; then
     exit 2
 fi
 
-timeout -k 2 15 "$PMAT" --version >/dev/null 2>&1; cv=$?; cerr=$(LC_MESSAGES=C timeout -k 2 15 "$PMAT" --canary-no-such-flag 2>&1 >/dev/null); cf=$?; case "$cerr" in *"unexpected argument"*) cm=1 ;; *) cm=0 ;; esac; { [ "$cv" -eq 0 ] && [ "$cf" -eq 2 ] && [ "$cm" -eq 1 ]; } || { echo "FAIL: canary: --version exited $cv, a made-up flag exited $cf, clap's message seen: $cm (want 0, 2, 1). Nothing is measured." >&2; exit 2; }
+# The canary is a parse-mode fail-closed rule.
+[ "$MODE" = parse ] && { timeout -k 2 15 "$PMAT" --version >/dev/null 2>&1; cv=$?; cerr=$(LC_MESSAGES=C timeout -k 2 15 "$PMAT" --canary-no-such-flag 2>&1 >/dev/null); cf=$?; case "$cerr" in *"unexpected argument"*) cm=1 ;; *) cm=0 ;; esac; { [ "$cv" -eq 0 ] && [ "$cf" -eq 2 ] && [ "$cm" -eq 1 ]; } || { echo "FAIL: canary: --version exited $cv, a made-up flag exited $cf, clap's message seen: $cm (want 0, 2, 1). Nothing is measured." >&2; exit 2; }; }
 [ -d "$SRC_DIR" ] || { echo "FAIL: no chapter directory at '$SRC_DIR'." >&2; exit 2; }
 
 WORKROOT=$(mktemp -d "${TMPDIR:-/tmp}/pmat-book-flags.XXXXXXXX") || exit 2
@@ -454,6 +452,9 @@ if [ "$bad" -gt 0 ]; then
         "$RESULTS" | sort -rn
 fi
 
+# Parse mode: a timeout is a measurement failure in every ratchet mode, --no-ratchet included.
+[ "$MODE" = parse ] && [ "$slow" -gt 0 ] && { echo "FAIL: $slow probe(s) timed out, so this is not a full count. Nothing is counted; the baseline is untouched." >&2; exit 2; }
+
 # ------------------------------------------------------------------- ratchet
 if [ "$RATCHET" -eq 0 ]; then
     exit 0
@@ -483,7 +484,6 @@ case "$BASELINE" in
         echo "  Expected a count, optionally followed by '#' comments." >&2
         exit 2 ;;
 esac
-[ "$slow" -gt 0 ] && { echo "FAIL: $slow probe(s) timed out, so this is not a full count. Nothing is counted; the baseline is untouched." >&2; exit 2; }
 
 # Name the failures at the file:line that prints them, with clap's own message.
 # A gate that says only "206 failures" when ONE was added makes the reader redo
