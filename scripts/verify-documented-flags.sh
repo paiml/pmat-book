@@ -105,7 +105,7 @@ probe_single_cmd() {
             # shellcheck disable=SC2296,SC2206
             eval "argv=( $cmd )" 2>/dev/null || exit 250
             argv+=( --help )
-            exec timeout -k 2 "${PF_TIMEOUT:?}" "${PF_PMAT:?}" "${argv[@]:1}" >/dev/null 2>"$errf"
+            exec env LC_MESSAGES=C timeout --verbose -k 2 "${PF_TIMEOUT:?}" "${PF_PMAT:?}" "${argv[@]:1}" >/dev/null 2>"$errf"
         )
         status=$?
     else
@@ -118,7 +118,7 @@ probe_single_cmd() {
             # shellcheck disable=SC2296,SC2206
             eval "exec_argv=( $cmd )" 2>/dev/null || exit 250
             # shellcheck disable=SC2154
-            exec timeout -k 2 "${PF_TIMEOUT:?}" "${PF_PMAT:?}" "${exec_argv[@]:1}" >/dev/null 2>"$errf"
+            exec env LC_MESSAGES=C timeout --verbose -k 2 "${PF_TIMEOUT:?}" "${PF_PMAT:?}" "${exec_argv[@]:1}" >/dev/null 2>"$errf"
         )
         status=$?
     fi
@@ -137,7 +137,9 @@ probe_single_cmd() {
     class=""; verdict="OK"
     case "$status" in
         250) verdict="LEAK"; class="unquotable" ;;
-        124|137) verdict="TIMEOUT"; class="timeout" ;;
+        124) verdict="TIMEOUT"; class="timeout" ;;
+        # 137 is timeout's own -k KILL (the deadline) or an external SIGKILL (OOM).
+        137) if hasline "sending signal KILL to command"; then verdict="TIMEOUT"; class="timeout"; else verdict="UNMEASURED"; class="killed-not-deadline"; fi ;;
         2)
             verdict="PARSE"
             if   hasline "unrecognized subcommand";                          then class="unrecognized-subcommand"
@@ -452,6 +454,12 @@ ok=$(count_of OK)
 ran=$(count_of RAN)
 slow=$(count_of TIMEOUT)
 leak=$(count_of LEAK)
+unmeasured=$(count_of UNMEASURED)
+if [ "$unmeasured" -gt 0 ]; then
+    awk -F'\t' '$1 == "UNMEASURED" { print "    NOT MEASURED (SIGKILLed, not the deadline): " $4 }' "$RESULTS" >&2
+    echo "FAIL: $unmeasured probe(s) not measured. Nothing was counted; the baseline is untouched." >&2
+    exit 2
+fi
 
 echo "  ${elapsed}s: $ok parse clean, $bad PARSE FAILURE(S), $ran ran-and-exited-nonzero, $slow timed out, $leak unquotable"
 # One stable, machine-readable line. Callers must never have to scrape the

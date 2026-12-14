@@ -164,6 +164,32 @@ expect_red  "missing-flag-value"    "pmat analyze complexity --top-files"
 # The control. If this one goes red, every result above is meaningless.
 expect_green "valid-command"        "pmat analyze complexity --path . --top-files 7 --format json"
 
+# A SIGKILLed probe is NOT MEASURED (exit 2, baseline untouched); a command past its
+# deadline stays TIMEOUT. The wrapper misbehaves for two planted commands, else execs pmat.
+export REAL_PMAT; REAL_PMAT=$(command -v "$PMAT")
+WRAP="$WORK/pmat-wrapper"
+# shellcheck disable=SC2016  # the wrapper's $-expansions are for its own shell, not ours
+printf '%s\n' '#!/usr/bin/env bash' 'case " $* " in *" --selftest-kill9 "*) kill -9 $$ ;; *" --selftest-hang "*) exec sleep 120 ;; esac' 'exec "$REAL_PMAT" "$@"' > "$WRAP"
+chmod +x "$WRAP"
+KB="$WORK/baseline-kill"; echo $((PRISTINE + 1)) > "$KB"; cp "$KB" "$WORK/kb.before"
+KILL="pmat analyze complexity --path . --selftest-kill9"
+assert_absent "$KILL"; plant "$KILL"
+PMAT="$WRAP" bash "$GATE" --src "$SRC" --baseline "$KB" --lower --jobs "${JOBS:-8}" > "$LOG" 2>&1; st=$?; restore
+if [ "$st" -eq 2 ] && cmp -s "$KB" "$WORK/kb.before" && grep -qF -- "$KILL" "$LOG"; then
+    echo "  killed-not-measured [kill -9]: exit 2, command named, baseline byte-identical"
+else
+    echo "  KILLED PROBE COUNTED [kill -9]: expected exit 2, got $st" >&2; kf=1
+fi
+HANG="pmat analyze complexity --path . --selftest-hang"
+assert_absent "$HANG"; plant "$HANG"
+PMAT="$WRAP" bash "$GATE" --src "$SRC" --baseline "$BASE" --jobs "${JOBS:-8}" > "$LOG" 2>&1; st=$?; restore
+if [ "$st" -eq 0 ] && grep -qF -- "1 timed out" "$LOG"; then
+    echo "  deadline-timeout [hang]: exit 0, counted as timed out"
+else
+    echo "  DEADLINE NOT TIMEOUT [hang]: expected exit 0 with '1 timed out', got $st" >&2; kf=1
+fi
+[ "${kf:-0}" -eq 0 ] || { echo "FAIL: killed-probe case(s) failed." >&2; exit 1; }
+
 echo
 if [ "$fails" -ne 0 ]; then
     echo "FAIL: $fails of 6 mutation case(s) did not behave as required." >&2
