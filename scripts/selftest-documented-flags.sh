@@ -168,7 +168,7 @@ expect_green "valid-command"        "pmat analyze complexity --path . --top-file
 export REAL_PMAT; REAL_PMAT=$(command -v "$PMAT")
 WRAP="$WORK/pmat-wrapper"
 # shellcheck disable=SC2016  # the wrapper's $-expansions are for its own shell, not ours
-printf '%s\n' '#!/usr/bin/env bash' 'case " $* " in *" --selftest-kill9 "*) echo "sending signal KILL to command" >&2; kill -9 $$ ;; *" --selftest-term "*) kill -TERM $$ ;; *" --selftest-segv "*) kill -SEGV $$ ;; *" --selftest-hang "*) exec sleep 120 ;; *" --selftest-exit1 "*) exit 1 ;; *" --selftest-exit126 "*) exit 126 ;; *" --selftest-exit127 "*) exit 127 ;; *" --selftest-exit101 "*) exit 101 ;; *" --selftest-cfgerr "*) echo "Error: failed to load configuration" >&2; exit 2 ;; *" --selftest-reqmsg "*) echo "error: the following required arguments were not provided:" >&2; exit 2 ;; *" --selftest-ignore "*) trap "" TERM; exec sleep 120 ;; esac' 'exec "$REAL_PMAT" "$@"' > "$WRAP"
+printf '%s\n' '#!/usr/bin/env bash' 'case " $* " in *" --selftest-kill9 "*) echo "sending signal KILL to command" >&2; kill -9 $$ ;; *" --selftest-term "*) kill -TERM $$ ;; *" --selftest-segv "*) kill -SEGV $$ ;; *" --selftest-hang "*) exec sleep 120 ;; *" --selftest-exit1 "*) exit 1 ;; *" --selftest-exit126 "*) exit 126 ;; *" --selftest-exit127 "*) exit 127 ;; *" --selftest-exit101 "*) exit 101 ;; *" --selftest-cfgerr "*) echo "Error: failed to load configuration" >&2; exit 2 ;; *" --selftest-cfgusage "*) echo "Error: failed to load configuration" >&2; echo "Usage: pmat [OPTIONS]" >&2; exit 2 ;; *" --selftest-reqmsg "*) echo "error: the following required arguments were not provided:" >&2; exit 2 ;; *" --selftest-ignore "*) trap "" TERM; exec sleep 120 ;; esac' 'exec "$REAL_PMAT" "$@"' > "$WRAP"
 chmod +x "$WRAP"
 KB="$WORK/baseline-kill"; echo $((PRISTINE + 1)) > "$KB"; cp "$KB" "$WORK/kb.before"
 KILL="pmat analyze complexity --path . --selftest-kill9"
@@ -197,17 +197,18 @@ RQ="pmat analyze complexity --path . --selftest-reqmsg"; assert_absent "$RQ"; pl
 PMAT="$WRAP" bash "$GATE" --src "$SRC" --baseline "$MB" --timeout abc --lower > "$LOG" 2>&1; st=$?; if [ "$st" -eq 2 ] && cmp -s "$MB" "$WORK/mb.before" && grep -qF -- "--timeout needs whole seconds" "$LOG"; then echo "  timeout-abc: refused at argument parsing, baseline untouched"; else echo "  TIMEOUT ABC ACCEPTED: expected exit 2, got $st" >&2; kf=1; fi
 SLOW="$WORK/slow"; mkdir -p "$SLOW"; echo 1 > "$WORK/slow-base"; { for i in $(seq 20); do printf '\x60\x60\x60bash\npmat analyze complexity --path . --top-files %s --selftest-ignore\n\x60\x60\x60\n\n' "$i"; done; } > "$SLOW/slow.md"
 PMAT="$WRAP" bash "$GATE" --src "$SLOW" --baseline "$WORK/slow-base" --timeout 2 --budget 30 > "$LOG" 2>&1; st=$?; if [ "$st" -eq 2 ] && grep -qF -- "20 probe(s) timed out" "$LOG"; then echo "  20 SIGTERM-ignoring probes: exit 2, all counted timed out, a partial count is not a pass"; else echo "  SLOW CHAPTER: expected exit 2 and '20 probe(s) timed out', got $st" >&2; kf=1; fi
-# --execute: a command that exits 1 is RAN, as on main: counted, never a failure. Fails on 9534e8b (UNMEASURED, exit 2).
 EX1="$WORK/ex1"; mkdir -p "$EX1"; echo 0 > "$WORK/ex1-base"
 # shellcheck disable=SC2016  # the backticks are a markdown fence, not a command substitution
 printf '```bash\npmat analyze complexity --path . --selftest-exit1\n```\n' > "$EX1/ex1.md"
 PMAT="$WRAP" bash "$GATE" --execute --src "$EX1" --baseline "$WORK/ex1-base" --jobs 1 > "$LOG" 2>&1; st=$?
 if [ "$st" -eq 0 ] && grep -qF -- "1 ran-and-exited-nonzero" "$LOG"; then echo "  execute-exit1 [--execute]: exit 0, counted as RAN (main's rule)"; else echo "  EXECUTE EXIT 1 NOT COUNTED AS MAIN DOES: expected exit 0 and RAN, got $st" >&2; kf=1; fi
-# --execute: an exit-2 application error nobody recognises is RAN (exit 0) and listed in a NOTICE, as on main. Fails at 9d1453c: no NOTICE.
 EX2="$WORK/ex2"; mkdir -p "$EX2"; echo 0 > "$WORK/ex2-base"
 printf '\x60\x60\x60bash\npmat analyze complexity --path . --selftest-cfgerr\n\x60\x60\x60\n' > "$EX2/ex2.md"
 PMAT="$WRAP" bash "$GATE" --execute --src "$EX2" --baseline "$WORK/ex2-base" --jobs 1 > "$LOG" 2>&1; st=$?
 if [ "$st" -eq 0 ] && grep -qF -- "NOTICE: 1 command(s) exited 2" "$LOG" && grep -qF -- "--selftest-cfgerr" "$LOG"; then echo "  execute-exit2-notice [--execute]: exit 0, counted as RAN, NOTICE names it (main's rule)"; else echo "  EXECUTE EXIT 2 SILENT [--execute]: expected exit 0 and a NOTICE naming the command, got $st" >&2; kf=1; fi
+CA="$WORK/ca"; mkdir -p "$CA"; echo 0 > "$WORK/ca-base"; printf '\x60\x60\x60bash\npmat analyze complexity --path . --selftest-cfgusage\n\x60\x60\x60\n' > "$CA/ca.md"
+PMAT="$WRAP" bash "$GATE" --src "$CA" --baseline "$WORK/ca-base" --jobs 1 > "$LOG" 2>&1; st=$?
+if [ "$st" -eq 2 ] && grep -qF -- "--selftest-cfgusage" "$LOG"; then echo "  app-error-usage [parse]: exit 2 and named, not counted as a parse failure"; else echo "  APP ERROR COUNTED AS PARSE [parse]: expected exit 2 and the command named, got $st" >&2; kf=1; fi
 [ "${kf:-0}" -eq 0 ] || { echo "FAIL: killed-probe case(s) failed." >&2; exit 1; }
 
 echo

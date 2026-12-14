@@ -153,7 +153,7 @@ probe_single_cmd() {
             elif hasline "more values required for one of the arguments";    then class="too-few-values"
             elif hasline "wrong number of values was provided";              then class="wrong-value-count"
             elif hasline "invalid UTF-8 was detected";                       then class="invalid-utf8"
-            elif hasline "Usage:" && ! hasline "error:";                     then class="missing-subcommand"
+            elif hasline "Usage:" && ! hasline "error:" && ! hasline "Error:";                     then class="missing-subcommand"
             else verdict="$miss"; class="exit2-app-error"
             fi ;;
         0) verdict="OK"; class="ok" ;;
