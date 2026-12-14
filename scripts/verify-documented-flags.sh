@@ -182,16 +182,6 @@ if [ "${1:-}" = "--probe-one" ]; then
     exit 0
 fi
 
-if [ "${1:-}" = "--probe-batch" ]; then
-    shift
-    worker_errf=$(mktemp "${PF_RUNROOT:?}/err.XXXXXXXX") || exit 1
-    trap 'rm -f "$worker_errf"' EXIT
-    for cmd in "$@"; do
-        probe_single_cmd "$cmd" "$worker_errf"
-    done
-    exit 0
-fi
-
 # ------------------------------------------------------------------ main mode
 SELF=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || { echo "FAIL: cannot cd to the book root" >&2; exit 2; }
@@ -397,11 +387,9 @@ export PF_MODE="$MODE" PF_TIMEOUT="$TIMEOUT" PF_PMAT="$PMAT" \
        PF_RUNROOT="$WORKROOT/run" PF_FIXTURE="$FIXTURE"
 
 started=$SECONDS
-BATCH_SIZE=$(( (n + (JOBS > 0 ? JOBS : 1) - 1) / (JOBS > 0 ? JOBS : 1) )); [ "$BATCH_SIZE" -gt 32 ] && BATCH_SIZE=32
-[ "$MODE" = "execute" ] && BATCH_SIZE=4
 cut -f3 "$CORPUS.cmds" \
   | tr '\n' '\0' \
-  | timeout "$BUDGET" xargs -0 -P "$JOBS" -n "$BATCH_SIZE" "$SELF" --probe-batch > "$RESULTS"
+  | timeout "$BUDGET" xargs -0 -P "$JOBS" -I{} "$SELF" --probe-one '{}' > "$RESULTS"
 sweep_status=${PIPESTATUS[2]}   # xargs, NOT the last stage of the pipe
 elapsed=$((SECONDS - started))
 
