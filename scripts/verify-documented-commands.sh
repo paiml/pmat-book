@@ -125,8 +125,24 @@ for f in "${MD_FILES[@]}"; do
     fi
 done
 
+# Extract with -a: without it, GNU grep treats a chapter containing a NUL byte
+# (or an invalid UTF-8 byte) as binary and prints "binary file matches" INSTEAD
+# of the matching lines. That message goes to stderr, which the old 2>/dev/null
+# discarded, so every command in the chapter was dropped and the gate passed.
+# -r keeps measuring anything under a directory whose name ends in .md, as it
+# always has. stderr stays visible. Status 1 is "no match" and is fine; status 2
+# is a read or other error, so the sweep is refused rather than shrunk.
+extract_rc=0
+extracted=$(grep -rahoE '(^|\$ |[[:space:]])pmat +[a-z][a-z0-9-]*( +[a-z][a-z0-9-]*)?' "${MD_FILES[@]}") || extract_rc=$?
+if [ "$extract_rc" -gt 1 ]; then
+    echo "FAIL: grep exited $extract_rc reading the chapters (its message is above)." >&2
+    echo "  A chapter or file under a chapter directory that cannot be read is not" >&2
+    echo "  measured. Refusing to pass." >&2
+    exit 2
+fi
+
 mapfile -t PATHS < <(
-    grep -rhoE '(^|\$ |[[:space:]])pmat +[a-z][a-z0-9-]*( +[a-z][a-z0-9-]*)?' "${MD_FILES[@]}" 2>/dev/null \
+    printf '%s\n' "$extracted" \
     | sed -E 's/^.*pmat +//' \
     | awk 'NF' | sort -u
 )

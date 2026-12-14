@@ -12,6 +12,10 @@
 #      and dogfood-pmat (no "|| echo ... skipped" silent fallbacks)
 #   8. Unreadable chapter must fail closed (exit 2, file named), not be
 #      silently skipped while the readable chapters pass
+#   9. A chapter containing a NUL byte must be measured (exit 1, command named),
+#      not silently dropped by grep's "binary file matches" path
+#  10. An unreadable file under a directory named *.md must fail closed (exit 2,
+#      file named), not be silently dropped while the other chapters pass
 
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || { echo "FAIL: cannot cd to the book root" >&2; exit 2; }
@@ -25,9 +29,9 @@ if ! command -v "$PMAT" >/dev/null 2>&1; then
     exit 2
 fi
 
-WORK=$(mktemp -d "/tmp/pmat-book-cmd-selftest.XXXXXXXX") || exit 2
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/pmat-book-cmd-selftest.XXXXXXXX") || exit 2
 cleanup() {
-    [[ -n "$WORK" && "$WORK" == /tmp/* ]] && rm -rf "$WORK"
+    [[ -n "$WORK" && "$WORK" == "${TMPDIR:-/tmp}"/* ]] && rm -rf "$WORK"
 }
 trap cleanup EXIT INT TERM
 
@@ -152,9 +156,57 @@ else
     fail "unreadable-chapter" "expected exit 2 naming locked.md, got exit $st"
 fi
 
+# 9. A chapter with a NUL byte must still be measured. GNU grep without -a prints
+#    "binary file matches" in place of the lines and exits 0, so the bad command
+#    vanished and the good chapter alone carried the gate to a green pass.
+mkdir -p "$WORK/nul-src"
+cat > "$WORK/nul-src/ok.md" <<'EOF'
+```bash
+pmat analyze complexity --path .
+```
+EOF
+printf 'binary\0 chapter\n' > "$WORK/nul-src/nul.md"
+cat >> "$WORK/nul-src/nul.md" <<'EOF'
+```bash
+pmat nonexistent-nul-chapter-test
+```
+EOF
+bash "$CMD_GATE" --src "$WORK/nul-src" --baseline "$WORK/zero.baseline" >"$WORK/t9.log" 2>&1
+st=$?
+if [ "$st" -eq 1 ] && grep -qF "nonexistent-nul-chapter-test" "$WORK/t9.log"; then
+    pass "nul-chapter" "measured the command in a NUL-byte chapter and named it (exit 1)"
+else
+    fail "nul-chapter" "expected exit 1 naming nonexistent-nul-chapter-test, got exit $st"
+fi
+
+# 10. A command in a file under a directory whose name ends in .md. The file is
+#     unreadable, so it must be refused by name. The old grep -r error was
+#     discarded and the readable chapter alone passed the gate.
+#     Mode 000 is unreadable to a non-root test user; under root it is readable.
+mkdir -p "$WORK/mddir-src/dir.md"
+cat > "$WORK/mddir-src/ok.md" <<'EOF'
+```bash
+pmat analyze complexity --path .
+```
+EOF
+cat > "$WORK/mddir-src/dir.md/locked.md" <<'EOF'
+```bash
+pmat nonexistent-under-md-dir-test
+```
+EOF
+chmod 000 "$WORK/mddir-src/dir.md/locked.md"
+bash "$CMD_GATE" --src "$WORK/mddir-src" --baseline "$WORK/zero.baseline" >"$WORK/t10.log" 2>&1
+st=$?
+chmod 644 "$WORK/mddir-src/dir.md/locked.md"
+if [ "$st" -eq 2 ] && grep -q "locked.md" "$WORK/t10.log"; then
+    pass "md-dir-unreadable" "exited 2 and named the unreadable file under dir.md"
+else
+    fail "md-dir-unreadable" "expected exit 2 naming locked.md, got exit $st"
+fi
+
 echo ""
 if [ "$fails" -ne 0 ]; then
     echo "FAIL: $fails self-test assertion(s) failed." >&2
     exit 1
 fi
-echo "PASS: all 8 documented-commands / gate-hardening assertions passed."
+echo "PASS: all 10 documented-commands / gate-hardening assertions passed."
