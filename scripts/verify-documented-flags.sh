@@ -445,6 +445,18 @@ if [ "$leak" -gt 0 ]; then
     exit 2
 fi
 
+# Under-detection must be VISIBLE. Anything that exited 2 without a message
+# this classifier recognises is not counted — and is printed, because "we did
+# not recognise it" silently reads as "it was fine".
+unclassified=$(awk -F'\t' '$3 == "exit2-app-error" { c++ } END { print c + 0 }' "$RESULTS")
+if [ "$unclassified" -gt 0 ]; then
+    echo
+    echo "  NOTICE: $unclassified command(s) exited 2 with a message clap does not own."
+    echo "  Not counted as parse failures — they parsed, and pmat exited 2 for its own"
+    echo "  reasons. Listed so a real clap message never hides in this bucket:"
+    awk -F'\t' '$3 == "exit2-app-error" { printf "    %s\n      %s\n", $4, $5 }' "$RESULTS" | head -20
+fi
+
 if [ "$bad" -gt 0 ]; then
     echo
     echo "  parse failures by kind:"
