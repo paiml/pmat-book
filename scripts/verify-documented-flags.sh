@@ -159,7 +159,7 @@ probe_single_cmd() {
             else verdict="RAN"; class="exit2-app-error"
             fi ;;
         0) verdict="OK"; class="ok" ;;
-        *) verdict="RAN"; class="exit${status}" ;;
+        *) if [ "$status" -ge 128 ]; then verdict="UNMEASURED"; class="killed-not-deadline"; else verdict="RAN"; class="exit${status}"; fi ;;  # died by a signal the deadline did not send
     esac
 
     # Show clap's verdict, not the first line of a tracing preamble: the first
@@ -456,7 +456,7 @@ slow=$(count_of TIMEOUT)
 leak=$(count_of LEAK)
 unmeasured=$(count_of UNMEASURED)
 if [ "$unmeasured" -gt 0 ]; then
-    awk -F'\t' '$1 == "UNMEASURED" { print "    NOT MEASURED (SIGKILLed, not the deadline): " $4 }' "$RESULTS" >&2
+    awk -F'\t' '$1 == "UNMEASURED" { print "    NOT MEASURED (killed by a signal, not the deadline): " $4 }' "$RESULTS" >&2
     echo "FAIL: $unmeasured probe(s) not measured. Nothing was counted; the baseline is untouched." >&2
     exit 2
 fi

@@ -164,12 +164,11 @@ expect_red  "missing-flag-value"    "pmat analyze complexity --top-files"
 # The control. If this one goes red, every result above is meaningless.
 expect_green "valid-command"        "pmat analyze complexity --path . --top-files 7 --format json"
 
-# A SIGKILLed probe is NOT MEASURED (exit 2, baseline untouched); a command past its
-# deadline stays TIMEOUT. The wrapper misbehaves for two planted commands, else execs pmat.
+# A probe killed by SIGKILL, SIGTERM or SIGSEGV (not the deadline) is NOT MEASURED (exit 2, baseline untouched); a command past its deadline stays TIMEOUT. The wrapper misbehaves for planted commands, else execs pmat.
 export REAL_PMAT; REAL_PMAT=$(command -v "$PMAT")
 WRAP="$WORK/pmat-wrapper"
 # shellcheck disable=SC2016  # the wrapper's $-expansions are for its own shell, not ours
-printf '%s\n' '#!/usr/bin/env bash' 'case " $* " in *" --selftest-kill9 "*) kill -9 $$ ;; *" --selftest-hang "*) exec sleep 120 ;; esac' 'exec "$REAL_PMAT" "$@"' > "$WRAP"
+printf '%s\n' '#!/usr/bin/env bash' 'case " $* " in *" --selftest-kill9 "*) kill -9 $$ ;; *" --selftest-term "*) kill -TERM $$ ;; *" --selftest-segv "*) kill -SEGV $$ ;; *" --selftest-hang "*) exec sleep 120 ;; esac' 'exec "$REAL_PMAT" "$@"' > "$WRAP"
 chmod +x "$WRAP"
 KB="$WORK/baseline-kill"; echo $((PRISTINE + 1)) > "$KB"; cp "$KB" "$WORK/kb.before"
 KILL="pmat analyze complexity --path . --selftest-kill9"
@@ -188,6 +187,7 @@ if [ "$st" -eq 0 ] && grep -qF -- "1 timed out" "$LOG"; then
 else
     echo "  DEADLINE NOT TIMEOUT [hang]: expected exit 0 with '1 timed out', got $st" >&2; kf=1
 fi
+for sig in term segv; do kb2="$WORK/kb-$sig"; cmd="pmat analyze complexity --path . --selftest-$sig"; assert_absent "$cmd"; plant "$cmd"; echo $((PRISTINE + 1)) > "$kb2"; cp "$kb2" "$WORK/kb2.before"; PMAT="$WRAP" bash "$GATE" --src "$SRC" --baseline "$kb2" --lower --jobs "${JOBS:-8}" > "$LOG" 2>&1; st=$?; restore; if [ "$st" -eq 2 ] && cmp -s "$kb2" "$WORK/kb2.before" && grep -qF -- "$cmd" "$LOG"; then echo "  killed-not-measured [$sig]: exit 2, command named, baseline byte-identical"; else echo "  SIGNAL DEATH COUNTED [$sig]: expected exit 2, got $st" >&2; kf=1; fi; done
 [ "${kf:-0}" -eq 0 ] || { echo "FAIL: killed-probe case(s) failed." >&2; exit 1; }
 
 echo
