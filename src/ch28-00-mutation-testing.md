@@ -269,8 +269,10 @@ changed code only.
 For readers who bookmarked this chapter, this is what the command was, as it
 stood in 2.175.0–2.204.0. **It is not available in a default 3.32.0 build.**
 
-The invocation was `pmat mutate --target <PATH>`, and its arguments — still
-present in the gated source as `MutateArgs` — were:
+The subcommand was removed from the default binary, so `pmat mutate` no longer
+runs and must not be used. For mutation testing today, see the
+`cargo mutants` section above. The invocation was `pmat mutate --target <PATH>`,
+and its arguments — still present in the gated source as `MutateArgs` — were:
 
 | Flag | Meaning |
 |------|---------|
@@ -306,7 +308,7 @@ default CI.
 
 | The old chapter said | pmat 3.32.0 |
 |----------------------|-------------|
-| `pmat mutate --target src/` | Not in the default binary since 2.205.0 |
+| `pmat mutate` (old command) | Removed from the default binary since 2.205.0; use `cargo mutants` (see above) |
 | AST mutation across 5 languages | Source still exists, gated behind `mutation-testing` |
 | Example mutation scores (83.3% killed, …) | Illustrative; never a measured run |
 | `--threshold 80.0` fails the build | Behind the same gate; pmat's own threshold has never been measured |
