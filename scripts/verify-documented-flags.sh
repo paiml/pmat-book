@@ -54,10 +54,11 @@
 #   exit 2 + a clap message       PARSE FAILURE. clap could not read the line.
 #   exit 2 + a `Usage:` block     PARSE FAILURE. How clap renders a missing
 #                                 required subcommand (`pmat analyze`).
-#   exit 2 + any other message    RAN (exit2-app-error). pmat exited 2 for its own
-#                                 reasons; listed in a NOTICE, never counted.
-#   exit 124                      TIMEOUT. Reported, never counted as a parse
-#                                 failure — a command that hangs, parsed fine.
+#   exit 2 + any other message    UNMEASURED (exit2-app-error). --help exits 0 for
+#                                 every real command, so this is a broken pmat or a
+#                                 config error: the run fails and counts nothing.
+#   exit 124                      TIMEOUT. Never counted as a parse failure, and never
+#                                 a pass: any timeout fails the run, baseline untouched.
 #   137 at its deadline: TIMEOUT. Every other status (1, 101, a signal): UNMEASURED.
 #
 # stderr is never discarded. The classification depends on it, and so does the
@@ -141,7 +142,7 @@ probe_single_cmd() {
             elif hasline "one of the values isn't valid for an argument";    then class="invalid-value"
             elif hasline "invalid value";                                    then class="invalid-value"
             elif hasline "a value is required for";                          then class="missing-value"
-            elif hasline "one or more required arguments were not provided"; then class="missing-required"
+            elif hasline "one or more required arguments were not provided" || hasline "the following required arguments were not provided"; then class="missing-required"
             elif hasline "a subcommand is required but one was not provided"; then class="missing-subcommand"
             elif hasline "cannot be used with one or more of the other";     then class="conflicting-arguments"
             elif hasline "equal sign is needed when assigning values";       then class="needs-equals"
@@ -150,7 +151,7 @@ probe_single_cmd() {
             elif hasline "wrong number of values was provided";              then class="wrong-value-count"
             elif hasline "invalid UTF-8 was detected";                       then class="invalid-utf8"
             elif hasline "Usage:" && ! hasline "error:";                     then class="missing-subcommand"
-            else verdict="RAN"; class="exit2-app-error"
+            else verdict="UNMEASURED"; class="exit2-app-error"
             fi ;;
         0) verdict="OK"; class="ok" ;;
         *) verdict="UNMEASURED"; class="status-${status}" ;;  # measured statuses are 0 and 2 only (real-book histogram); any other status is not a measurement
@@ -288,7 +289,7 @@ if ! command -v "$PMAT" >/dev/null 2>&1; then
     exit 2
 fi
 
-timeout -k 2 15 "$PMAT" --version >/dev/null 2>&1; cv=$?; timeout -k 2 15 "$PMAT" --canary-no-such-flag >/dev/null 2>&1; cf=$?; { [ "$cv" -eq 0 ] && [ "$cf" -eq 2 ]; } || { echo "FAIL: canary: --version exited $cv, a made-up flag exited $cf (want 0, 2). Nothing is measured." >&2; exit 2; }
+timeout -k 2 15 "$PMAT" --version >/dev/null 2>&1; cv=$?; cerr=$(LC_MESSAGES=C timeout -k 2 15 "$PMAT" --canary-no-such-flag 2>&1 >/dev/null); cf=$?; case "$cerr" in *"unexpected argument"*) cm=1 ;; *) cm=0 ;; esac; { [ "$cv" -eq 0 ] && [ "$cf" -eq 2 ] && [ "$cm" -eq 1 ]; } || { echo "FAIL: canary: --version exited $cv, a made-up flag exited $cf, clap's message seen: $cm (want 0, 2, 1). Nothing is measured." >&2; exit 2; }
 [ -d "$SRC_DIR" ] || { echo "FAIL: no chapter directory at '$SRC_DIR'." >&2; exit 2; }
 
 WORKROOT=$(mktemp -d "${TMPDIR:-/tmp}/pmat-book-flags.XXXXXXXX") || exit 2
@@ -439,7 +440,7 @@ slow=$(count_of TIMEOUT)
 leak=$(count_of LEAK)
 unmeasured=$(count_of UNMEASURED)
 if [ "$unmeasured" -gt 0 ]; then
-    awk -F'\t' '$1 == "UNMEASURED" { print "    NOT MEASURED (not executable, or killed by a signal, not the deadline): " $4 }' "$RESULTS" >&2
+    awk -F'\t' '$1 == "UNMEASURED" { printf "    NOT MEASURED (%s): %s\n      %s\n", $3, $4, $5 }' "$RESULTS" >&2
     echo "FAIL: $unmeasured probe(s) not measured. Nothing was counted; the baseline is untouched." >&2
     exit 2
 fi
@@ -456,18 +457,6 @@ if [ "$leak" -gt 0 ]; then
     awk -F'\t' '$1 == "LEAK" { print "    " $4 }' "$RESULTS" >&2
     echo "  The extractor let something through that it should have skipped." >&2
     exit 2
-fi
-
-# Under-detection must be VISIBLE. Anything that exited 2 without a message
-# this classifier recognises is not counted — and is printed, because "we did
-# not recognise it" silently reads as "it was fine".
-unclassified=$(awk -F'\t' '$3 == "exit2-app-error" { c++ } END { print c + 0 }' "$RESULTS")
-if [ "$unclassified" -gt 0 ]; then
-    echo
-    echo "  NOTICE: $unclassified command(s) exited 2 with a message clap does not own."
-    echo "  Not counted as parse failures — they parsed, and pmat exited 2 for its own"
-    echo "  reasons. Listed so a real clap message never hides in this bucket:"
-    awk -F'\t' '$3 == "exit2-app-error" { printf "    %s\n      %s\n", $4, $5 }' "$RESULTS" | head -20
 fi
 
 if [ "$bad" -gt 0 ]; then
@@ -506,7 +495,7 @@ case "$BASELINE" in
         echo "  Expected a count, optionally followed by '#' comments." >&2
         exit 2 ;;
 esac
-[ "$slow" -gt 0 ] && [ "$LOWER" -eq 1 ] && { echo "FAIL: $slow probe(s) timed out. A partial count cannot lower the baseline: --lower refused, baseline untouched." >&2; exit 2; }
+[ "$slow" -gt 0 ] && { echo "FAIL: $slow probe(s) timed out, so this is not a full count. Nothing is counted; the baseline is untouched." >&2; exit 2; }
 
 # Name the failures at the file:line that prints them, with clap's own message.
 # A gate that says only "206 failures" when ONE was added makes the reader redo
@@ -583,7 +572,6 @@ if [ "$bad" -gt "$BASELINE" ]; then
     exit 1
 fi
 
-[ "$slow" -gt 0 ] && [ "$bad" -lt "$BASELINE" ] && { echo "  $slow probe(s) timed out, so this is not a full count: baseline stays at $BASELINE."; exit 0; }
 if [ "$bad" -lt "$BASELINE" ]; then
     echo
     echo "IMPROVED: $bad parse failures, down from $BASELINE."
