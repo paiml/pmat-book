@@ -168,7 +168,7 @@ expect_green "valid-command"        "pmat analyze complexity --path . --top-file
 export REAL_PMAT; REAL_PMAT=$(command -v "$PMAT")
 WRAP="$WORK/pmat-wrapper"
 # shellcheck disable=SC2016  # the wrapper's $-expansions are for its own shell, not ours
-printf '%s\n' '#!/usr/bin/env bash' 'case " $* " in *" --selftest-kill9 "*) kill -9 $$ ;; *" --selftest-term "*) kill -TERM $$ ;; *" --selftest-segv "*) kill -SEGV $$ ;; *" --selftest-hang "*) exec sleep 120 ;; *" --selftest-exit126 "*) exit 126 ;; *" --selftest-exit127 "*) exit 127 ;; esac' 'exec "$REAL_PMAT" "$@"' > "$WRAP"
+printf '%s\n' '#!/usr/bin/env bash' 'case " $* " in *" --selftest-kill9 "*) echo "sending signal KILL to command" >&2; kill -9 $$ ;; *" --selftest-term "*) kill -TERM $$ ;; *" --selftest-segv "*) kill -SEGV $$ ;; *" --selftest-hang "*) exec sleep 120 ;; *" --selftest-exit126 "*) exit 126 ;; *" --selftest-exit127 "*) exit 127 ;; *" --selftest-exit101 "*) exit 101 ;; *" --selftest-ignore "*) trap "" TERM; exec sleep 120 ;; esac' 'exec "$REAL_PMAT" "$@"' > "$WRAP"
 chmod +x "$WRAP"
 KB="$WORK/baseline-kill"; echo $((PRISTINE + 1)) > "$KB"; cp "$KB" "$WORK/kb.before"
 KILL="pmat analyze complexity --path . --selftest-kill9"
@@ -188,11 +188,14 @@ PMAT="$WRAP" bash "$GATE" --src "$SRC" --baseline "$HB" --lower --jobs "${JOBS:-
 if [ "$st" -eq 2 ] && grep -qF -- "1 probe(s) timed out" "$LOG" && ! grep -q '^IMPROVED' "$LOG" && cmp -s "$HB" "$WORK/hb.before"; then echo "  timeout-blocks-lower [hang]: exit 2, baseline byte-identical"; else echo "  TIMEOUT LOWERED BASELINE [hang]: expected exit 2 and an untouched baseline, got $st" >&2; kf=1; fi
 # Unrunnable PMAT (absent, or present but not executable) is exit 2 before any count or baseline write.
 MB="$WORK/baseline-pmat"; echo $((PRISTINE + 1)) > "$MB"; cp "$MB" "$WORK/mb.before"; printf '#!/bin/sh\nexit 0\n' > "$WORK/not-exec"  # mode 644
-for p in "$WORK/no-such-pmat" "$WORK/not-exec"; do
+for p in "$WORK/no-such-pmat" "$WORK/not-exec" /bin/false; do
     PMAT="$p" bash "$GATE" --src "$SRC" --baseline "$MB" --lower --jobs "${JOBS:-8}" > "$LOG" 2>&1; st=$?
     if [ "$st" -eq 2 ] && cmp -s "$MB" "$WORK/mb.before"; then echo "  unrunnable-pmat [$(basename "$p")]: exit 2, baseline untouched"; else echo "  UNRUNNABLE PMAT ACCEPTED [$p]: expected exit 2, got $st" >&2; kf=1; fi
 done
-for sig in term segv exit126 exit127; do kb2="$WORK/kb-$sig"; cmd="pmat analyze complexity --path . --selftest-$sig"; assert_absent "$cmd"; plant "$cmd"; echo $((PRISTINE + 1)) > "$kb2"; cp "$kb2" "$WORK/kb2.before"; PMAT="$WRAP" bash "$GATE" --src "$SRC" --baseline "$kb2" --lower --jobs "${JOBS:-8}" > "$LOG" 2>&1; st=$?; restore; if [ "$st" -eq 2 ] && cmp -s "$kb2" "$WORK/kb2.before" && grep -qF -- "$cmd" "$LOG"; then echo "  killed-not-measured [$sig]: exit 2, command named, baseline byte-identical"; else echo "  SIGNAL DEATH COUNTED [$sig]: expected exit 2, got $st" >&2; kf=1; fi; done
+for sig in term segv exit126 exit127 exit101; do kb2="$WORK/kb-$sig"; cmd="pmat analyze complexity --path . --selftest-$sig"; assert_absent "$cmd"; plant "$cmd"; echo $((PRISTINE + 1)) > "$kb2"; cp "$kb2" "$WORK/kb2.before"; PMAT="$WRAP" bash "$GATE" --src "$SRC" --baseline "$kb2" --lower --jobs "${JOBS:-8}" > "$LOG" 2>&1; st=$?; restore; if [ "$st" -eq 2 ] && cmp -s "$kb2" "$WORK/kb2.before" && grep -qF -- "$cmd" "$LOG"; then echo "  killed-not-measured [$sig]: exit 2, command named, baseline byte-identical"; else echo "  SIGNAL DEATH COUNTED [$sig]: expected exit 2, got $st" >&2; kf=1; fi; done
+PMAT="$WRAP" bash "$GATE" --src "$SRC" --baseline "$MB" --timeout abc --lower > "$LOG" 2>&1; st=$?; if [ "$st" -eq 2 ] && cmp -s "$MB" "$WORK/mb.before" && grep -qF -- "--timeout needs whole seconds" "$LOG"; then echo "  timeout-abc: refused at argument parsing, baseline untouched"; else echo "  TIMEOUT ABC ACCEPTED: expected exit 2, got $st" >&2; kf=1; fi
+SLOW="$WORK/slow"; mkdir -p "$SLOW"; echo 1 > "$WORK/slow-base"; { for i in $(seq 20); do printf '\x60\x60\x60bash\npmat analyze complexity --path . --top-files %s --selftest-ignore\n\x60\x60\x60\n\n' "$i"; done; } > "$SLOW/slow.md"
+PMAT="$WRAP" bash "$GATE" --src "$SLOW" --baseline "$WORK/slow-base" --timeout 2 --budget 30 > "$LOG" 2>&1; st=$?; if [ "$st" -eq 0 ] && grep -qF -- "20 probe(s) timed out" "$LOG"; then echo "  20 SIGTERM-ignoring probes: exit 0, all counted timed out, inside the budget"; else echo "  SLOW CHAPTER: expected exit 0 and '20 probe(s) timed out', got $st" >&2; kf=1; fi
 [ "${kf:-0}" -eq 0 ] || { echo "FAIL: killed-probe case(s) failed." >&2; exit 1; }
 
 echo

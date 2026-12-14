@@ -95,7 +95,7 @@ probe_single_cmd() {
             printf 'LEAK\t0\textractor-leak\t%s\t\n' "$cmd"; return 0 ;;
     esac
 
-    if [ "${PF_MODE:?}" = "parse" ]; then
+    t0=$(( ${EPOCHREALTIME//[!0-9]/} )); if [ "${PF_MODE:?}" = "parse" ]; then
         # --help short-circuits in clap: nothing runs or is written, so skip the copy.
         : > "$errf"
         (
@@ -121,6 +121,7 @@ probe_single_cmd() {
         )
         status=$?
     fi
+    elapsed=$(( ${EPOCHREALTIME//[!0-9]/} - t0 ))   # microseconds
 
     err_content=""
     if [ -s "$errf" ]; then
@@ -136,7 +137,7 @@ probe_single_cmd() {
         250) verdict="LEAK"; class="unquotable" ;;
         124) verdict="TIMEOUT"; class="timeout" ;;
         # 137 is timeout's own -k KILL (the deadline) or an external SIGKILL (OOM).
-        137) if hasline "sending signal KILL to command"; then verdict="TIMEOUT"; class="timeout"; else verdict="UNMEASURED"; class="killed-not-deadline"; fi ;;
+        137) if [ "$elapsed" -ge $((PF_TIMEOUT * 1000000)) ]; then verdict="TIMEOUT"; class="timeout"; else verdict="UNMEASURED"; class="killed-not-deadline"; fi ;;
         2)
             verdict="PARSE"
             if   hasline "unrecognized subcommand";                          then class="unrecognized-subcommand"
@@ -156,7 +157,7 @@ probe_single_cmd() {
             else verdict="RAN"; class="exit2-app-error"
             fi ;;
         0) verdict="OK"; class="ok" ;;
-        *) if [ "$status" -ge 126 ]; then verdict="UNMEASURED"; class="killed-not-deadline"; else verdict="RAN"; class="exit${status}"; fi ;;  # 126/127: not executable/not found; 128+: a signal
+        *) verdict="UNMEASURED"; class="status-${status}" ;;  # measured statuses are 0 and 2 only (real-book histogram); any other status is not a measurement
     esac
 
     # Show clap's verdict (the first `error:` line), not a tracing preamble.
@@ -244,7 +245,7 @@ while [ $# -gt 0 ]; do
         --src)      SRC_DIR="${2:?--src needs a directory}"; shift ;;
         --baseline) BASELINE_FILE="${2:?--baseline needs a file}"; shift ;;
         --jobs)     JOBS="${2:?--jobs needs a number}"; shift ;;
-        --timeout)  TIMEOUT="${2:?--timeout needs seconds}"; shift ;;
+        --timeout)  TIMEOUT="${2:?--timeout needs seconds}"; case "$TIMEOUT" in ''|*[!0-9]*) echo "FAIL: --timeout needs whole seconds, got '$TIMEOUT'" >&2; exit 2 ;; esac; shift ;;
         --budget)   BUDGET="${2:?--budget needs seconds}"; shift ;;
         --report)   REPORT="${2:?--report needs a file}"; shift ;;
         --compare-to) COMPARE_TO="${2:?--compare-to needs a directory}"; shift ;;
@@ -291,6 +292,7 @@ if ! command -v "$PMAT" >/dev/null 2>&1; then
     exit 2
 fi
 
+timeout -k 2 15 "$PMAT" --version >/dev/null 2>&1; cv=$?; timeout -k 2 15 "$PMAT" --canary-no-such-flag >/dev/null 2>&1; cf=$?; { [ "$cv" -eq 0 ] && [ "$cf" -eq 2 ]; } || { echo "FAIL: canary: --version exited $cv, a made-up flag exited $cf (want 0, 2). Nothing is measured." >&2; exit 2; }
 [ -d "$SRC_DIR" ] || { echo "FAIL: no chapter directory at '$SRC_DIR'." >&2; exit 2; }
 
 WORKROOT=$(mktemp -d "${TMPDIR:-/tmp}/pmat-book-flags.XXXXXXXX") || exit 2
@@ -398,7 +400,7 @@ export PF_MODE="$MODE" PF_TIMEOUT="$TIMEOUT" PF_PMAT="$PMAT" \
        PF_RUNROOT="$WORKROOT/run" PF_FIXTURE="$FIXTURE"
 
 started=$SECONDS
-BATCH_SIZE=32
+BATCH_SIZE=$(( (n + (JOBS > 0 ? JOBS : 1) - 1) / (JOBS > 0 ? JOBS : 1) )); [ "$BATCH_SIZE" -gt 32 ] && BATCH_SIZE=32
 [ "$MODE" = "execute" ] && BATCH_SIZE=4
 cut -f3 "$CORPUS.cmds" \
   | tr '\n' '\0' \
