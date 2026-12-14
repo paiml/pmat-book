@@ -53,9 +53,10 @@ cp "$VICTIM" "$WORK/victim.pristine"
 # from git HEAD. Exercising the real naming path is the point; a self-test that
 # only ever hits the fallback would not test what CI runs.
 PRISTINE_TREE="$WORK/pristine-src"
+PRISTINE_REPORT="$WORK/pristine.tsv"
 cp -R src "$PRISTINE_TREE"
 run_gate() {
-    bash "$GATE" --src "$SRC" --baseline "$BASE" --compare-to "$PRISTINE_TREE" \
+    bash "$GATE" --src "$SRC" --baseline "$BASE" "$@" \
                  --jobs "${JOBS:-8}" > "$LOG" 2>&1
 }
 
@@ -89,16 +90,17 @@ restore() { cp "$WORK/victim.pristine" "$VICTIM"; }
 
 # ------------------------------------------------------- pristine measurement
 restore
-run_gate; status=$?
+run_gate --report "$PRISTINE_REPORT"; status=$?
 if [ "$status" -ne 2 ]; then
     echo "FAIL: expected exit 2 (no baseline yet), got $status." >&2; cat "$LOG" >&2; exit 1
 fi
 PRISTINE=$(awk -F'PARSE_FAILURES=' '/^PARSE_FAILURES=/ { split($2, a, " "); print a[1] }' "$LOG")
 [ -n "$PRISTINE" ] || { echo "FAIL: could not read the pristine count." >&2; cat "$LOG" >&2; exit 1; }
+[ -s "$PRISTINE_REPORT" ] || { echo "FAIL: pristine report was not written." >&2; exit 1; }
 echo "$PRISTINE" > "$BASE"
 echo "pristine copy of the book: $PRISTINE parse failure(s) — that is the scratch baseline"
 
-run_gate; status=$?
+run_gate --compare-report "$PRISTINE_REPORT"; status=$?
 if [ "$status" -ne 0 ]; then
     echo "FAIL: the pristine copy is not green at its own baseline (exit $status)." >&2
     cat "$LOG" >&2; exit 1
@@ -107,12 +109,22 @@ echo "  control A: unmutated copy is GREEN"
 
 # --------------------------------------------------------------- the mutations
 fails=0
+used_live_compare=0
 
 expect_red() {
     local label="$1" cmd="$2"
     assert_absent "$cmd"
     plant "$cmd"
-    run_gate; local st=$?
+    # Exercise the live --compare-to DIR path on the first mutation so CI's
+    # derivation/re-sweep path stays directly verified; reuse the precomputed
+    # pristine report on subsequent mutations to avoid redundant identical sweeps.
+    if [ "$used_live_compare" -eq 0 ]; then
+        used_live_compare=1
+        run_gate --compare-to "$PRISTINE_TREE"
+    else
+        run_gate --compare-report "$PRISTINE_REPORT"
+    fi
+    local st=$?
     restore
     if [ "$st" -eq 0 ]; then
         echo "  MUTATION SURVIVED [$label]: gate stayed green after planting: $cmd" >&2
@@ -131,7 +143,7 @@ expect_green() {
     local label="$1" cmd="$2"
     assert_absent "$cmd"
     plant "$cmd"
-    run_gate; local st=$?
+    run_gate --compare-report "$PRISTINE_REPORT"; local st=$?
     restore
     if [ "$st" -ne 0 ]; then
         echo "  FALSE POSITIVE [$label]: a VALID command turned the gate red (exit $st): $cmd" >&2
