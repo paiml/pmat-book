@@ -14,8 +14,9 @@
 > - **2.200.0** — the subcommand was put behind a Cargo feature
 >   (`#[cfg(feature = "mutation-testing")]`), which at that point was still on
 >   by default.
-> - **2.205.0** — "Phase 2 Build Performance — 50% faster with minimal
->   defaults" cut the default feature set down to `core-languages`, and
+> - **2.205.0** — the default feature set was cut down to `core-languages`
+>   (`# Phase 2 Build Performance (Issue #89): Minimal defaults for fast builds`
+>   in `server/Cargo.toml`), and
 >   `mutation-testing` was not in it. From that release onward, the binary a
 >   normal install produces has no `mutate` subcommand at all. It is not listed
 >   in `pmat --help`, and invoking it prints `error: unrecognized subcommand`.
