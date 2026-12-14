@@ -96,8 +96,7 @@ probe_single_cmd() {
     esac
 
     if [ "${PF_MODE:?}" = "parse" ]; then
-        # --help short-circuits inside clap without executing or writing;
-        # avoid per-command mktemp/cp -R/rm -rf overhead in parse mode.
+        # --help short-circuits in clap: nothing runs or is written, so skip the copy.
         : > "$errf"
         (
             cd "${PF_FIXTURE:?}" || exit 1
@@ -128,10 +127,8 @@ probe_single_cmd() {
         err_content=$(<"$errf")
     fi
 
-    # Classify against the WHOLE stderr, never a truncation of it: `--debug`
-    # commands emit hundreds of bytes of tracing before clap's verdict.
-    # In-shell substring match, so no grep fork per classified error. When stderr
-    # is empty, err_content is "" and every match is false.
+    # Classify against the WHOLE stderr (`--debug` tracing precedes clap's verdict).
+    # In-shell match: no grep fork; empty stderr matches nothing.
     hasline() { [[ "$err_content" == *"$1"* ]]; }
 
     class=""; verdict="OK"
@@ -159,11 +156,10 @@ probe_single_cmd() {
             else verdict="RAN"; class="exit2-app-error"
             fi ;;
         0) verdict="OK"; class="ok" ;;
-        *) if [ "$status" -ge 128 ]; then verdict="UNMEASURED"; class="killed-not-deadline"; else verdict="RAN"; class="exit${status}"; fi ;;  # died by a signal the deadline did not send
+        *) if [ "$status" -ge 126 ]; then verdict="UNMEASURED"; class="killed-not-deadline"; else verdict="RAN"; class="exit${status}"; fi ;;  # 126/127: not executable/not found; 128+: a signal
     esac
 
-    # Show clap's verdict, not the first line of a tracing preamble: the first
-    # line carrying `error:`, else the whole stderr. Shell expansion only.
+    # Show clap's verdict (the first `error:` line), not a tracing preamble.
     err=""
     if [ -n "$err_content" ]; then
         err_line=""
@@ -234,7 +230,7 @@ verify-documented-flags.sh — every pmat command this book prints must PARSE.
                      did NOT fail in DIR. Auto-derived from git HEAD when
                      scanning the default src/ inside a work tree.
   --no-ratchet       measure and report; skip the baseline comparison entirely
-  --lower            rewrite the baseline when the count improved
+  --lower            rewrite the baseline when the count improved (refused after any timeout)
   --list             print the extracted corpus and exit; probe nothing
   -h, --help         this text
 
@@ -262,11 +258,8 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-# An explicitly named comparison report must be usable. If it is missing, not a
-# regular file, unreadable or empty, refuse now: a silent fallback to a derived
-# comparison tree would print a regression diff the caller did not ask for. A
-# directory passes -s and -r, and awk then reads nothing from it, so -f is the
-# test that rules it out.
+# A named comparison report must be a readable, non-empty regular file (-f rules out
+# a directory). Refuse otherwise: a silent fallback would print a diff nobody asked for.
 if [ -n "$COMPARE_REPORT" ] && { [ ! -f "$COMPARE_REPORT" ] || [ ! -s "$COMPARE_REPORT" ] || [ ! -r "$COMPARE_REPORT" ]; }; then
     echo "FAIL: --compare-report '$COMPARE_REPORT' is missing, not a regular file, unreadable or empty." >&2
     echo "  An explicit comparison report that cannot be read is a MEASUREMENT FAILURE." >&2
@@ -322,8 +315,7 @@ RESULTS="$WORKROOT/results.tsv"
 # A skip record carries its reason in $3 and the raw line in $4, so it must be
 # deduplicated on $4 — keying skips on $3 collapses every skipped line in the
 # book down to one per reason and reports a coverage gap 10x smaller than it is.
-# A chapter the extractor cannot open must fail the run, never shrink the corpus:
-# awk aborts at the first unreadable file, and a pipeline would hide that status.
+# An unreadable chapter must fail the run: a pipeline would hide awk's status.
 awk -f scripts/extract-documented-commands.awk "$SRC_DIR"/*.md \
   > "$WORKROOT/extract.raw" 2>"$WORKROOT/extract.err"
 extract_rc=$?
@@ -397,15 +389,9 @@ printf 'fn main() {\n    println!("fixture");\n}\n' > "$FIXTURE/src/main.rs"
 ( cd "$FIXTURE" && git init -q . && git add -A && \
   git -c user.email=book@example.com -c user.name=book commit -qm fixture ) >/dev/null 2>&1
 
-# WRITE-PROTECTED FIXTURE IN PARSE MODE. Every parse-mode probe runs `--help`
-# against this one SHARED fixture, in parallel, with no per-command copy. `chmod
-# a-w` guards that fixture against ACCIDENTAL writes by a non-root probe: the
-# common write becomes a permission error instead of a race between siblings.
-# It is not a sandbox. Root ignores write bits, so as root a probe can still
-# write, and this script does not detect that. A probe that fails with any
-# status other than 2 is classified RAN (exit<N>), not a parse failure, so a
-# write error does not reach the count. Execute mode copies the fixture per
-# command and is left writable.
+# Parse-mode probes share one fixture: chmod a-w turns an ACCIDENTAL write into a
+# permission error, not a race. Not a sandbox (root ignores write bits); a write
+# failure classifies as RAN, never as a parse failure. Execute mode copies per command.
 [ "$MODE" = "parse" ] && chmod -R a-w "$FIXTURE"
 
 export PF_MODE="$MODE" PF_TIMEOUT="$TIMEOUT" PF_PMAT="$PMAT" \
@@ -427,8 +413,7 @@ if [ "$sweep_status" -eq 124 ] || [ "$sweep_status" -eq 137 ]; then
     echo "  This is a MEASUREMENT FAILURE, not a pass. Raise --budget or --jobs." >&2
     exit 2
 fi
-# Fail closed on a worker that died, whether or not its lines were written: a
-# nonzero xargs status means the sweep cannot be trusted as complete.
+# A worker that died means the sweep cannot be trusted as complete.
 if [ "$sweep_status" -ne 0 ]; then
     echo >&2
     echo "FAIL: xargs exited $sweep_status with $probed/$n command(s) probed." >&2
@@ -456,7 +441,7 @@ slow=$(count_of TIMEOUT)
 leak=$(count_of LEAK)
 unmeasured=$(count_of UNMEASURED)
 if [ "$unmeasured" -gt 0 ]; then
-    awk -F'\t' '$1 == "UNMEASURED" { print "    NOT MEASURED (killed by a signal, not the deadline): " $4 }' "$RESULTS" >&2
+    awk -F'\t' '$1 == "UNMEASURED" { print "    NOT MEASURED (not executable, or killed by a signal, not the deadline): " $4 }' "$RESULTS" >&2
     echo "FAIL: $unmeasured probe(s) not measured. Nothing was counted; the baseline is untouched." >&2
     exit 2
 fi
@@ -523,6 +508,7 @@ case "$BASELINE" in
         echo "  Expected a count, optionally followed by '#' comments." >&2
         exit 2 ;;
 esac
+[ "$slow" -gt 0 ] && [ "$LOWER" -eq 1 ] && { echo "FAIL: $slow probe(s) timed out. A partial count cannot lower the baseline: --lower refused, baseline untouched." >&2; exit 2; }
 
 # Name the failures at the file:line that prints them, with clap's own message.
 # A gate that says only "206 failures" when ONE was added makes the reader redo
@@ -599,6 +585,7 @@ if [ "$bad" -gt "$BASELINE" ]; then
     exit 1
 fi
 
+[ "$slow" -gt 0 ] && [ "$bad" -lt "$BASELINE" ] && { echo "  $slow probe(s) timed out, so this is not a full count: baseline stays at $BASELINE."; exit 0; }
 if [ "$bad" -lt "$BASELINE" ]; then
     echo
     echo "IMPROVED: $bad parse failures, down from $BASELINE."
