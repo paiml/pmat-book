@@ -107,6 +107,7 @@ jobs:
         name: pmat-ubuntu-latest
         path: pmat-root/bin
         if-no-files-found: error
+        retention-days: 3
 
   test-ubuntu:
     # Name kept identical to the old matrix job's check name.
@@ -159,6 +160,7 @@ jobs:
         # v4 requires artifact names unique across the WHOLE run: 3 OS x 8 chapters.
         name: test-results-ubuntu-latest-${{ matrix.chapter }}
         path: test-results/
+        retention-days: 7
 
   pmat-build-macos:
     runs-on: macos-latest
@@ -176,6 +178,7 @@ jobs:
         name: pmat-macos-latest
         path: pmat-root/bin
         if-no-files-found: error
+        retention-days: 3
 
   test-macos:
     # Name kept identical to the old matrix job's check name.
@@ -228,6 +231,7 @@ jobs:
         # v4 requires artifact names unique across the WHOLE run: 3 OS x 8 chapters.
         name: test-results-macos-latest-${{ matrix.chapter }}
         path: test-results/
+        retention-days: 7
 
   pmat-build-windows:
     runs-on: windows-latest
@@ -245,6 +249,7 @@ jobs:
         name: pmat-windows-latest
         path: pmat-root/bin
         if-no-files-found: error
+        retention-days: 3
 
   test-windows:
     # Name kept identical to the old matrix job's check name.
@@ -297,6 +302,7 @@ jobs:
         # v4 requires artifact names unique across the WHOLE run: 3 OS x 8 chapters.
         name: test-results-windows-latest-${{ matrix.chapter }}
         path: test-results/
+        retention-days: 7
 
   dogfood-pmat:
     runs-on: ubuntu-latest
@@ -363,7 +369,8 @@ jobs:
         path: |
           pmat-*.json
           quality-report.md
-    
+        retention-days: 7
+
     - name: Comment PR with quality report
       if: github.event_name == 'pull_request'
       uses: actions/github-script@v6
@@ -399,3 +406,4 @@ jobs:
       with:
         name: book
         path: book/
+        retention-days: 3
