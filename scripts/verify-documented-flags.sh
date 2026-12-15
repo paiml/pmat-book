@@ -139,7 +139,7 @@ probe_single_cmd() {
         137) if [ "$PF_MODE" = execute ] || [ "$elapsed" -ge $((PF_TIMEOUT * 1000000)) ]; then verdict="TIMEOUT"; class="timeout"; else verdict="$miss"; class="killed-not-deadline"; fi ;;
         2)
             verdict="PARSE"
-            if   hasline "unrecognized subcommand";                          then class="unrecognized-subcommand"
+            if   [ "$PF_MODE" = parse ] && hasline "Error:" && hasline "Usage:" && ! hasline "error:"; then verdict="$miss"; class="exit2-app-error"; elif hasline "unrecognized subcommand";                          then class="unrecognized-subcommand"
             elif hasline "unexpected argument";                              then class="unexpected-argument"
             elif hasline "one of the values isn't valid for an argument";    then class="invalid-value"
             elif hasline "invalid value";                                    then class="invalid-value"
@@ -153,7 +153,7 @@ probe_single_cmd() {
             elif hasline "more values required for one of the arguments";    then class="too-few-values"
             elif hasline "wrong number of values was provided";              then class="wrong-value-count"
             elif hasline "invalid UTF-8 was detected";                       then class="invalid-utf8"
-            elif hasline "Usage:" && ! hasline "error:" && { [ "$PF_MODE" = execute ] || ! hasline "Error:"; };                     then class="missing-subcommand"
+            elif hasline "Usage:" && ! hasline "error:";                     then class="missing-subcommand"
             else verdict="$miss"; class="exit2-app-error"
             fi ;;
         0) verdict="OK"; class="ok" ;;
