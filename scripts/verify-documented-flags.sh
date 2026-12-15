@@ -157,7 +157,7 @@ probe_single_cmd() {
             else verdict="$miss"; class="exit2-app-error"
             fi ;;
         0) verdict="OK"; class="ok" ;;
-        *) verdict="$miss"; class="status-${status}" ;;
+        *) verdict="$miss"; class="exit${status}" ;;
     esac
 
     # Show clap's verdict, not the first line of a tracing preamble.
