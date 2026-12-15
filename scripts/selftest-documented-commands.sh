@@ -16,6 +16,8 @@
 #      not silently dropped by grep's "binary file matches" path
 #  10. An unreadable file under a directory named *.md must fail closed (exit 2,
 #      file named), not be silently dropped while the other chapters pass
+#  11. A probe result lost in the parallel workers must fail closed (exit 2)
+#  12. A dead worker pool (xargs exits nonzero) must fail closed (exit 2)
 
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || { echo "FAIL: cannot cd to the book root" >&2; exit 2; }
@@ -204,9 +206,50 @@ else
     fail "md-dir-unreadable" "expected exit 2 naming locked.md, got exit $st"
 fi
 
+# 11 and 12. The probes run in parallel xargs workers. Plant the two faults by
+#     putting a wrapper named xargs first on PATH; the gate itself is unmodified.
+#     Lost result: the wrapper drops the first worker reply. Dead pool: the
+#     wrapper runs xargs and then exits 123, as a crashed pool would.
+mkdir -p "$WORK/lost-bin" "$WORK/dead-bin" "$WORK/probe-src"
+cat > "$WORK/probe-src/ch.md" <<'EOF'
+```bash
+pmat analyze complexity --path .
+```
+EOF
+REAL_XARGS=$(command -v xargs)
+cat > "$WORK/lost-bin/xargs" <<'EOF'
+#!/usr/bin/env bash
+"$REAL_XARGS" "$@" | tail -n +2
+exit "${PIPESTATUS[0]}"
+EOF
+cat > "$WORK/dead-bin/xargs" <<'EOF'
+#!/usr/bin/env bash
+"$REAL_XARGS" "$@" >/dev/null
+exit 123
+EOF
+chmod +x "$WORK/lost-bin/xargs" "$WORK/dead-bin/xargs"
+
+env REAL_XARGS="$REAL_XARGS" PATH="$WORK/lost-bin:$PATH" \
+    bash "$CMD_GATE" --src "$WORK/probe-src" --baseline "$WORK/zero.baseline" >"$WORK/t11.log" 2>&1
+st=$?
+if [ "$st" -eq 2 ] && grep -q "lost worker result" "$WORK/t11.log"; then
+    pass "lost-probe-result" "a lost probe result exited 2 and was named"
+else
+    fail "lost-probe-result" "expected exit 2 naming a lost worker result, got exit $st"
+fi
+
+env REAL_XARGS="$REAL_XARGS" PATH="$WORK/dead-bin:$PATH" \
+    bash "$CMD_GATE" --src "$WORK/probe-src" --baseline "$WORK/zero.baseline" >"$WORK/t12.log" 2>&1
+st=$?
+if [ "$st" -eq 2 ] && grep -q "xargs exited 123" "$WORK/t12.log"; then
+    pass "dead-worker-pool" "a dead worker pool exited 2 and was named"
+else
+    fail "dead-worker-pool" "expected exit 2 naming xargs exit 123, got exit $st"
+fi
+
 echo ""
 if [ "$fails" -ne 0 ]; then
     echo "FAIL: $fails self-test assertion(s) failed." >&2
     exit 1
 fi
-echo "PASS: all 10 documented-commands / gate-hardening assertions passed."
+echo "PASS: all 12 documented-commands / gate-hardening assertions passed."
