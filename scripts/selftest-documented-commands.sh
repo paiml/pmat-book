@@ -209,7 +209,10 @@ fi
 # 11 and 12. The probes run in parallel xargs workers. Plant the two faults by
 #     putting a wrapper named xargs first on PATH; the gate itself is unmodified.
 #     Lost result: the wrapper drops the first worker reply. Dead pool: the
-#     wrapper runs xargs and then exits 123, as a crashed pool would.
+#     wrapper runs the real xargs to completion, so every result is delivered,
+#     and then exits 123, as a pool that reports failure after its work would.
+#     Case 12 must fail on the xargs status check alone, not on the completeness
+#     check, so no result may be lost in that case.
 mkdir -p "$WORK/lost-bin" "$WORK/dead-bin" "$WORK/probe-src"
 cat > "$WORK/probe-src/ch.md" <<'EOF'
 ```bash
@@ -224,7 +227,7 @@ exit "${PIPESTATUS[0]}"
 EOF
 cat > "$WORK/dead-bin/xargs" <<'EOF'
 #!/usr/bin/env bash
-"$REAL_XARGS" "$@" >/dev/null
+"$REAL_XARGS" "$@"
 exit 123
 EOF
 chmod +x "$WORK/lost-bin/xargs" "$WORK/dead-bin/xargs"
