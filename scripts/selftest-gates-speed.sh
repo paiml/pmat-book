@@ -16,7 +16,8 @@
 #   ASSERTED   --compare-report names only the NEW failures, never a pre-existing one.
 #   ASSERTED   a missing, empty, or non-regular (e.g. a directory) --compare-report
 #              makes the gate exit 2.
-#   ASSERTED   exit 2 with a non-clap application message is not a parse failure.
+#   ASSERTED   exit 2 with a non-clap application message is UNMEASURED: the gate
+#              exits 2 and names the case, and it is never a parse failure.
 #   NOT ASSERTED  wall-clock time. Elapsed seconds are logged for information
 #              only. Timing budgets on a shared CI runner are noise, and a test
 #              that goes red on a slow machine teaches people to ignore it.
@@ -29,9 +30,11 @@ if ! command -v "$PMAT" >/dev/null 2>&1; then
     exit 2
 fi
 
-WORK=$(mktemp -d "/tmp/pmat-book-speed-test.XXXXXXXX") || exit 2
+SCRATCH_BASE="${TMPDIR:-/tmp}"
+WORK=$(mktemp -d "$SCRATCH_BASE/pmat-book-speed-test.XXXXXXXX") || exit 2
 cleanup() {
-    [[ -n "$WORK" && "$WORK" == /tmp/* ]] && rm -rf "$WORK"
+    # Remove only the directory this run made, under the base it was made in.
+    [[ -n "$WORK" && "$WORK" == "$SCRATCH_BASE"/pmat-book-speed-test.* ]] && rm -rf "$WORK"
 }
 trap cleanup EXIT INT TERM
 
@@ -108,9 +111,12 @@ else
     fail "compare-report-directory" "directory as --compare-report: expected exit 2, got $st_dir"
 fi
 
-# 3. exit 2 with an APPLICATION message is not a parse failure. The stub exits 2
-# and prints `error:` with no clap wording. It must be classified RAN (exit2-app-error),
-# so PARSE_FAILURES stays 0, and it must be shown in the NOTICE rather than dropped.
+# 3. exit 2 with an APPLICATION message is UNMEASURED, not a parse failure (main's
+# #126 rule). The stub answers the canary the way clap does, so the gate's own
+# self-check passes and the exit 2 below can only come from the documented command.
+# The stub answers every other invocation with a NON-clap message and exit 2. The
+# assertion pins the exit to the diagnostic: exit 2, the UNMEASURED case named, the
+# probe count of 1, the message shown, and no canary failure anywhere in the log.
 mkdir -p "$WORK/exit2-src" "$WORK/stub-bin"
 cat > "$WORK/exit2-src/ch.md" <<'EOF'
 ```bash
@@ -119,17 +125,25 @@ pmat analyze complexity --path .
 EOF
 cat > "$WORK/stub-bin/pmat" <<'EOF'
 #!/usr/bin/env bash
-# Stub pmat: every invocation exits 2 with a NON-clap application message.
+# Stub pmat: --version succeeds, the canary flag gets clap's own usage error, and
+# every other invocation exits 2 with a NON-clap application message.
+case "$*" in
+    --version) exit 0 ;;
+    *--canary-*) echo "error: unexpected argument '--canary-no-such-flag' found" >&2; exit 2 ;;
+esac
 echo "error: database is locked" >&2
 exit 2
 EOF
 chmod +x "$WORK/stub-bin/pmat"
 PMAT="$WORK/stub-bin/pmat" bash scripts/verify-documented-flags.sh --src "$WORK/exit2-src" --no-ratchet >"$WORK/exit2.log" 2>&1; st_e2=$?
-if [ "$st_e2" -eq 0 ] && grep -qF -- "PARSE_FAILURES=0 PROBED=1 " "$WORK/exit2.log" \
-    && grep -qF -- "database is locked" "$WORK/exit2.log"; then
-    pass "exit2-app-error" "exit 2 with a non-clap message is RAN, not PARSE (PARSE_FAILURES=0) and is listed"
+if [ "$st_e2" -eq 2 ] \
+    && grep -qF -- "NOT MEASURED (exit2-app-error)" "$WORK/exit2.log" \
+    && grep -qF -- "FAIL: 1 probe(s) not measured" "$WORK/exit2.log" \
+    && grep -qF -- "database is locked" "$WORK/exit2.log" \
+    && ! grep -qF -- "canary" "$WORK/exit2.log"; then
+    pass "exit2-app-error" "exit 2 with a non-clap message is UNMEASURED (exit2-app-error), the gate exits 2, and the canary passed"
 else
-    fail "exit2-app-error" "non-clap exit 2 was counted as a parse failure, or was not listed (exit $st_e2)"
+    fail "exit2-app-error" "expected exit 2 with NOT MEASURED (exit2-app-error) and no canary failure, got exit $st_e2"
 fi
 
 # 4. commands-equivalence: JOBS=1 and JOBS=4 must agree exactly, over a corpus
@@ -260,18 +274,23 @@ else
     fail "commands-lost-result" "failed worker: expected exit 2 + 'xargs exited 123', got exit $stb"
 fi
 
-# Shared synthetic corpus for sections 7 and 8. The flags sweep packs 32 commands
-# per worker, so 40 commands is two batches and --jobs 4 really runs them
-# concurrently. The stub pmat is deterministic: clean for valid flags, clap's own
-# `unexpected argument` for --bogus-*, and an application exit 2 for `app-fail`.
-# Every verdict class is exercised and none depends on the machine's real pmat.
+# Shared synthetic corpus for sections 7 and 8: 28 clean and 8 parse-failing commands,
+# 36 in all. The flags sweep packs up to 32 commands per worker and never more than
+# ceil(n/JOBS), so at --jobs 1 this is two batches (32 + 4) and at --jobs 4 it is four
+# batches of 9: more than one batch at both settings. Application errors (exit 2 with a
+# non-clap message) are NOT in this corpus: main's #126 rule makes them UNMEASURED, which
+# exits 2 and would end the comparison. They have their own run in section 7b. The stub
+# pmat is deterministic: --version succeeds, the canary and --bogus-* get clap's own
+# `unexpected argument`, and `app-fail` gets an application exit 2. Every verdict class
+# is exercised and none depends on the machine's real pmat.
 flags_eq="$WORK/flags-eq"
 mkdir -p "$flags_eq/src" "$flags_eq/bin"
 cat > "$flags_eq/bin/pmat" <<'EOF'
 #!/usr/bin/env bash
 # Deterministic stand-in for pmat, used only by this selftest.
 case "$*" in
-    *--bogus-*) echo "error: unexpected argument '--bogus' found" >&2; exit 2 ;;
+    --version) exit 0 ;;
+    *--canary-*|*--bogus-*) echo "error: unexpected argument '--bogus' found" >&2; exit 2 ;;
     *app-fail*) echo "error: database is locked" >&2; exit 2 ;;
 esac
 exit 0
@@ -281,7 +300,6 @@ chmod +x "$flags_eq/bin/pmat"
     echo '```bash'
     for i in $(seq 1 28); do echo "pmat analyze complexity --path . --top $i"; done
     for i in $(seq 1 8);  do echo "pmat analyze complexity --path . --bogus-$i"; done
-    for i in $(seq 1 4);  do echo "pmat report-app-fail --path . --run $i"; done
     echo '```'
 } > "$flags_eq/src/ch.md"
 flags_n=$(PMAT="$flags_eq/bin/pmat" bash scripts/verify-documented-flags.sh --src "$flags_eq/src" --list \
@@ -289,7 +307,9 @@ flags_n=$(PMAT="$flags_eq/bin/pmat" bash scripts/verify-documented-flags.sh --sr
 
 # 7. flags-jobs-equivalence: the flags sweep must reach the same per-command
 # verdicts and the same failure count whatever the fan-out. Compared: the FULL
-# sorted --report, line for line, and the PARSE_FAILURES count.
+# sorted --report, line for line, and the PARSE_FAILURES count. The expected
+# counts are the fixture's own: 28 clean, 8 parse failures, 36 commands.
+expected_clean=28; expected_parse=8
 PMAT="$flags_eq/bin/pmat" bash scripts/verify-documented-flags.sh --src "$flags_eq/src" --no-ratchet \
     --jobs 1 --report "$flags_eq/j1.tsv" >"$flags_eq/j1.log" 2>&1; sf1=$?
 PMAT="$flags_eq/bin/pmat" bash scripts/verify-documented-flags.sh --src "$flags_eq/src" --no-ratchet \
@@ -298,28 +318,58 @@ sort "$flags_eq/j1.tsv" > "$flags_eq/j1.sorted" 2>/dev/null
 sort "$flags_eq/j4.tsv" > "$flags_eq/j4.sorted" 2>/dev/null
 pf1=$(awk -F= '/^PARSE_FAILURES=/ { split($2, a, " "); print a[1] }' "$flags_eq/j1.log")
 pf4=$(awk -F= '/^PARSE_FAILURES=/ { split($2, a, " "); print a[1] }' "$flags_eq/j4.log")
-if [ "$flags_n" -gt 32 ]; then
-    pass "flags-multi-batch" "flags fixture has $flags_n commands, more than one 32-command batch"
+if [ "$flags_n" -eq $((expected_clean + expected_parse)) ] && [ "$flags_n" -gt 32 ]; then
+    pass "flags-multi-batch" "flags fixture has $flags_n commands: more than one batch at --jobs 1 (32 per worker) and at --jobs 4 (ceil(n/4) per worker)"
 else
-    fail "flags-multi-batch" "flags fixture has only $flags_n commands; --jobs 4 would not fan out"
+    fail "flags-multi-batch" "flags fixture has $flags_n commands, expected $((expected_clean + expected_parse)) and more than 32; --jobs 1 would not split into two batches"
 fi
 if [ "$sf1" -eq 0 ] && [ "$sf4" -eq 0 ] && [ -s "$flags_eq/j1.sorted" ] \
     && cmp -s "$flags_eq/j1.sorted" "$flags_eq/j4.sorted" \
-    && [ -n "$pf4" ] && [ "$pf1" = "$pf4" ] \
+    && [ "$pf1" = "$expected_parse" ] && [ "$pf4" = "$expected_parse" ] \
     && [ "$(wc -l < "$flags_eq/j4.sorted" | tr -d ' ')" -eq "$flags_n" ]; then
     pass "flags-jobs-equivalence" "--jobs 1 and --jobs 4 agree on every verdict and on PARSE_FAILURES=$pf4 over $flags_n commands"
 else
-    fail "flags-jobs-equivalence" "--jobs 1 exit $sf1, --jobs 4 exit $sf4, or verdicts/failure counts differ"
+    fail "flags-jobs-equivalence" "--jobs 1 exit $sf1, --jobs 4 exit $sf4, PARSE_FAILURES $pf1/$pf4 (want $expected_parse), or verdicts differ"
 fi
-# Every verdict class must occur, or the equivalence above compares a trivial set,
-# and the PARSE count must equal the PARSE lines actually reported.
+# Every verdict class in this corpus must occur with its exact count, and the PARSE
+# count must equal the PARSE lines actually reported.
 n_ok=$(awk -F'\t' '$1 == "OK" { c++ } END { print c + 0 }' "$flags_eq/j4.sorted")
 n_parse=$(awk -F'\t' '$1 == "PARSE" { c++ } END { print c + 0 }' "$flags_eq/j4.sorted")
-n_app=$(awk -F'\t' '$3 == "exit2-app-error" { c++ } END { print c + 0 }' "$flags_eq/j4.sorted")
-if [ "$n_ok" -gt 0 ] && [ "$n_parse" -gt 0 ] && [ "$n_app" -gt 0 ] && [ "$n_parse" = "$pf4" ]; then
-    pass "flags-mixed-verdicts" "clean $n_ok, parse failure $n_parse, exit-2 app error $n_app; PARSE lines match PARSE_FAILURES"
+if [ "$n_ok" -eq "$expected_clean" ] && [ "$n_parse" -eq "$expected_parse" ] && [ "$n_parse" = "$pf4" ]; then
+    pass "flags-mixed-verdicts" "clean $n_ok and parse failure $n_parse at --jobs 4; PARSE lines match PARSE_FAILURES"
 else
-    fail "flags-mixed-verdicts" "expected clean, parse and app-error verdicts with PARSE lines = PARSE_FAILURES; got ok=$n_ok parse=$n_parse app=$n_app pf=$pf4"
+    fail "flags-mixed-verdicts" "expected clean $expected_clean and parse $expected_parse with PARSE lines = PARSE_FAILURES; got ok=$n_ok parse=$n_parse pf=$pf4"
+fi
+
+# 7b. Application errors are UNMEASURED at every fan-out. The four commands below each
+# exit 2 with a non-clap message. The gate must exit 2 and list all four as NOT MEASURED,
+# at --jobs 1 and at --jobs 4. With four commands, --jobs 4 gives four batches of one, so
+# every worker really runs. No PARSE_FAILURES line is printed: the sweep never reaches
+# its count, so nothing is counted, not even as a parse failure.
+app_dir="$WORK/flags-app"
+mkdir -p "$app_dir/src"
+{
+    echo '```bash'
+    for i in 1 2 3 4; do echo "pmat report-app-fail --path . --run $i"; done
+    echo '```'
+} > "$app_dir/src/ch.md"
+PMAT="$flags_eq/bin/pmat" bash scripts/verify-documented-flags.sh --src "$app_dir/src" --no-ratchet \
+    --jobs 1 >"$app_dir/j1.log" 2>&1; sa1=$?
+PMAT="$flags_eq/bin/pmat" bash scripts/verify-documented-flags.sh --src "$app_dir/src" --no-ratchet \
+    --jobs 4 >"$app_dir/j4.log" 2>&1; sa4=$?
+na1=$(grep -cF -- "NOT MEASURED (exit2-app-error)" "$app_dir/j1.log")
+na4=$(grep -cF -- "NOT MEASURED (exit2-app-error)" "$app_dir/j4.log")
+if [ "$sa1" -eq 2 ] && [ "$na1" -eq 4 ] && grep -qF -- "FAIL: 4 probe(s) not measured" "$app_dir/j1.log" \
+    && ! grep -qF -- "PARSE_FAILURES=" "$app_dir/j1.log"; then
+    pass "flags-app-error-jobs1" "--jobs 1: 4 application errors exit 2 as NOT MEASURED (exit2-app-error), none counted"
+else
+    fail "flags-app-error-jobs1" "--jobs 1: expected exit 2 with 4 NOT MEASURED lines, got exit $sa1 and $na1 lines"
+fi
+if [ "$sa4" -eq 2 ] && [ "$na4" -eq 4 ] && grep -qF -- "FAIL: 4 probe(s) not measured" "$app_dir/j4.log" \
+    && ! grep -qF -- "PARSE_FAILURES=" "$app_dir/j4.log"; then
+    pass "flags-app-error-jobs4" "--jobs 4: 4 application errors exit 2 as NOT MEASURED (exit2-app-error), none counted"
+else
+    fail "flags-app-error-jobs4" "--jobs 4: expected exit 2 with 4 NOT MEASURED lines, got exit $sa4 and $na4 lines"
 fi
 
 # 8. flags probe-worker failure is a measurement failure. Two mutants of the real
@@ -348,7 +398,7 @@ else
 fi
 
 # Mutant D: the batch worker drops the result for one command. The sweep must
-# notice the short count (39 probed of 40) rather than certify it. The single
+# notice the short count (35 probed of 36) rather than certify it. The single
 # quotes are deliberate: the pattern is the script's literal text, not an expansion.
 # shellcheck disable=SC2016
 drop=${fl_orig/'for cmd in "$@"; do'/'for cmd in "$@"; do [ "$cmd" != "pmat analyze complexity --path . --top 1" ] || continue;'}

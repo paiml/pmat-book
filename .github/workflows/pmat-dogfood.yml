@@ -191,7 +191,7 @@ jobs:
           build-performance.txt
           large-files.txt
           link-issues.txt
-        retention-days: 30
+        retention-days: 3
     
     - name: Comment on PR (if applicable)
       if: github.event_name == 'pull_request'

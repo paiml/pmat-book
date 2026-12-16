@@ -3,7 +3,7 @@
 
 .PHONY: all build serve test clean lint validate help install-deps \
         test-commands test-commands-selftest test-flags test-flags-lower \
-        test-flags-deep test-flags-selftest test-gates-speed test-gates lint-shell
+        test-flags-deep test-flags-selftest test-gates-speed test-gates lint-shell test-scripts-named
 
 # Default target
 all: validate build
@@ -273,7 +273,111 @@ test-ch21:
 	@tests/ch21/test_templates.sh > test-results/ch21/test_templates.log 2>&1 || { cat test-results/ch21/test_templates.log; exit 1; }
 	@echo "✅ Chapter 21 tests passed"
 
-test-all-chapters: test-ch01 test-ch02 test-ch03 test-ch04 test-ch05 test-ch06 test-ch07 test-ch08 test-ch09 test-ch10 test-ch11 test-ch12 test-ch13 test-ch14 test-ch15 test-ch16 test-ch17 test-ch18 test-ch25 test-ch26 test-ch30
+test-all-chapters: test-scripts-named test-ch01 test-ch02 test-ch03 test-ch04 test-ch05 test-ch06 test-ch07 test-ch08 test-ch09 test-ch10 test-ch11 test-ch12 test-ch13 test-ch14 test-ch15 test-ch16 test-ch17 test-ch18 test-ch25 test-ch26 test-ch30 test-ch01-01-installation test-ch01-02-first-analysis test-ch09-precommit-hooks test-ch10-precommit test-ch13-performance test-ch14-large-codebases test-ch14-qdd test-ch15-issue-053-batch2 test-ch15-issue-053-batch3 test-ch15-issue-053-batch4 test-ch15-team-workflows test-ch16-cicd test-ch17-plugins test-ch18-api-server test-ch18-tool-count test-ch19-agent-monitoring test-ch19-ai test-ch20-refactor-interactive test-ch21-scaffold test-ch22-diagnostics test-ch22-health-monitoring test-ch23-benchmarks test-ch24-cache test-ch24-memory
+
+# Every chapter test script must be named by a target (see tests/test_makefile_names_every_script.sh).
+test-scripts-named:
+	@bash tests/test_makefile_names_every_script.sh
+	@bash tests/test_makefile_names_every_script.sh --selftest
+
+test-ch01-01-installation:
+	@mkdir -p test-results/ch01 && tests/ch01/test_01_installation.sh > test-results/ch01/test_01_installation.log 2>&1 || { cat test-results/ch01/test_01_installation.log; exit 1; }
+
+test-ch01-01-installation-simple:
+	@mkdir -p test-results/ch01 && tests/ch01/test_01_installation_simple.sh > test-results/ch01/test_01_installation_simple.log 2>&1 || { cat test-results/ch01/test_01_installation_simple.log; exit 1; }
+
+test-ch01-02-first-analysis:
+	@mkdir -p test-results/ch01 && tests/ch01/test_02_first_analysis.sh > test-results/ch01/test_02_first_analysis.log 2>&1 || { cat test-results/ch01/test_02_first_analysis.log; exit 1; }
+
+test-ch03-01-mcp-setup:
+	@mkdir -p test-results/ch03 && tests/ch03/test_01_mcp_setup.sh > test-results/ch03/test_01_mcp_setup.log 2>&1 || { cat test-results/ch03/test_01_mcp_setup.log; exit 1; }
+
+test-ch03-02-mcp-tools:
+	@mkdir -p test-results/ch03 && tests/ch03/test_02_mcp_tools.sh > test-results/ch03/test_02_mcp_tools.log 2>&1 || { cat test-results/ch03/test_02_mcp_tools.log; exit 1; }
+
+test-ch09-precommit-hooks:
+	@mkdir -p test-results/ch09 && tests/ch09/test_precommit_hooks.sh > test-results/ch09/test_precommit_hooks.log 2>&1 || { cat test-results/ch09/test_precommit_hooks.log; exit 1; }
+
+test-ch10-precommit:
+	@mkdir -p test-results/ch10 && tests/ch10/test_precommit.sh > test-results/ch10/test_precommit.log 2>&1 || { cat test-results/ch10/test_precommit.log; exit 1; }
+
+test-ch13-performance:
+	@mkdir -p test-results/ch13 && tests/ch13/test_performance.sh > test-results/ch13/test_performance.log 2>&1 || { cat test-results/ch13/test_performance.log; exit 1; }
+
+test-ch14-large-codebases:
+	@mkdir -p test-results/ch14 && tests/ch14/test_large_codebases.sh > test-results/ch14/test_large_codebases.log 2>&1 || { cat test-results/ch14/test_large_codebases.log; exit 1; }
+
+test-ch14-qdd:
+	@mkdir -p test-results/ch14 && tests/ch14/test_qdd.sh > test-results/ch14/test_qdd.log 2>&1 || { cat test-results/ch14/test_qdd.log; exit 1; }
+
+test-ch15-issue-053-batch2:
+	@mkdir -p test-results/ch15 && tests/ch15/test_issue_053_batch2.sh > test-results/ch15/test_issue_053_batch2.log 2>&1 || { cat test-results/ch15/test_issue_053_batch2.log; exit 1; }
+
+test-ch15-issue-053-batch3:
+	@mkdir -p test-results/ch15 && tests/ch15/test_issue_053_batch3.sh > test-results/ch15/test_issue_053_batch3.log 2>&1 || { cat test-results/ch15/test_issue_053_batch3.log; exit 1; }
+
+test-ch15-issue-053-batch4:
+	@mkdir -p test-results/ch15 && tests/ch15/test_issue_053_batch4.sh > test-results/ch15/test_issue_053_batch4.log 2>&1 || { cat test-results/ch15/test_issue_053_batch4.log; exit 1; }
+
+test-ch15-issue-053-batch5:
+	@mkdir -p test-results/ch15 && tests/ch15/test_issue_053_batch5.sh > test-results/ch15/test_issue_053_batch5.log 2>&1 || { cat test-results/ch15/test_issue_053_batch5.log; exit 1; }
+
+test-ch15-mcp-tools:
+	@mkdir -p test-results/ch15 && tests/ch15/test_mcp_tools.sh > test-results/ch15/test_mcp_tools.log 2>&1 || { cat test-results/ch15/test_mcp_tools.log; exit 1; }
+
+test-ch15-team-workflows:
+	@mkdir -p test-results/ch15 && tests/ch15/test_team_workflows.sh > test-results/ch15/test_team_workflows.log 2>&1 || { cat test-results/ch15/test_team_workflows.log; exit 1; }
+
+test-ch16-cicd:
+	@mkdir -p test-results/ch16 && tests/ch16/test_cicd.sh > test-results/ch16/test_cicd.log 2>&1 || { cat test-results/ch16/test_cicd.log; exit 1; }
+
+test-ch16-deep-context:
+	@mkdir -p test-results/ch16 && tests/ch16/test_deep_context.sh > test-results/ch16/test_deep_context.log 2>&1 || { cat test-results/ch16/test_deep_context.log; exit 1; }
+
+test-ch17-plugins:
+	@mkdir -p test-results/ch17 && tests/ch17/test_plugins.sh > test-results/ch17/test_plugins.log 2>&1 || { cat test-results/ch17/test_plugins.log; exit 1; }
+
+test-ch17-wasm-features:
+	@mkdir -p test-results/ch17 && tests/ch17/test_wasm_features.sh > test-results/ch17/test_wasm_features.log 2>&1 || { cat test-results/ch17/test_wasm_features.log; exit 1; }
+
+test-ch18-api-minimal:
+	@mkdir -p test-results/ch18 && tests/ch18/test_api_minimal.sh > test-results/ch18/test_api_minimal.log 2>&1 || { cat test-results/ch18/test_api_minimal.log; exit 1; }
+
+test-ch18-api-server:
+	@mkdir -p test-results/ch18 && tests/ch18/test_api_server.sh > test-results/ch18/test_api_server.log 2>&1 || { cat test-results/ch18/test_api_server.log; exit 1; }
+
+test-ch18-tool-count:
+	@mkdir -p test-results/ch18 && tests/ch18/test_tool_count.sh > test-results/ch18/test_tool_count.log 2>&1 || { cat test-results/ch18/test_tool_count.log; exit 1; }
+
+test-ch19-agent-monitoring:
+	@mkdir -p test-results/ch19 && tests/ch19/test_agent_monitoring.sh > test-results/ch19/test_agent_monitoring.log 2>&1 || { cat test-results/ch19/test_agent_monitoring.log; exit 1; }
+
+test-ch19-ai:
+	@mkdir -p test-results/ch19 && tests/ch19/test_ai.sh > test-results/ch19/test_ai.log 2>&1 || { cat test-results/ch19/test_ai.log; exit 1; }
+
+test-ch20-refactor-interactive:
+	@mkdir -p test-results/ch20 && tests/ch20/test_refactor_interactive.sh > test-results/ch20/test_refactor_interactive.log 2>&1 || { cat test-results/ch20/test_refactor_interactive.log; exit 1; }
+
+test-ch21-scaffold:
+	@mkdir -p test-results/ch21 && tests/ch21/test_scaffold.sh > test-results/ch21/test_scaffold.log 2>&1 || { cat test-results/ch21/test_scaffold.log; exit 1; }
+
+test-ch22-diagnostics:
+	@mkdir -p test-results/ch22 && tests/ch22/test_diagnostics.sh > test-results/ch22/test_diagnostics.log 2>&1 || { cat test-results/ch22/test_diagnostics.log; exit 1; }
+
+test-ch22-health-monitoring:
+	@mkdir -p test-results/ch22 && tests/ch22/test_health_monitoring.sh > test-results/ch22/test_health_monitoring.log 2>&1 || { cat test-results/ch22/test_health_monitoring.log; exit 1; }
+
+test-ch23-benchmarks:
+	@mkdir -p test-results/ch23 && tests/ch23/test_benchmarks.sh > test-results/ch23/test_benchmarks.log 2>&1 || { cat test-results/ch23/test_benchmarks.log; exit 1; }
+
+test-ch23-performance:
+	@mkdir -p test-results/ch23 && tests/ch23/test_performance.sh > test-results/ch23/test_performance.log 2>&1 || { cat test-results/ch23/test_performance.log; exit 1; }
+
+test-ch24-cache:
+	@mkdir -p test-results/ch24 && tests/ch24/test_cache.sh > test-results/ch24/test_cache.log 2>&1 || { cat test-results/ch24/test_cache.log; exit 1; }
+
+test-ch24-memory:
+	@mkdir -p test-results/ch24 && tests/ch24/test_memory.sh > test-results/ch24/test_memory.log 2>&1 || { cat test-results/ch24/test_memory.log; exit 1; }
 
 # Lint code examples
 lint: lint-shell

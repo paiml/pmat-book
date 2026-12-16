@@ -694,19 +694,15 @@ Informational check that recognizes and reports Lua OOP patterns for TDG awarene
 
 ## Mutation Testing Support
 
-As of v3.0.7, Lua projects support mutation testing via the busted test framework integration:
+`pmat mutate` was removed from the default binary (see [Chapter 28](ch28-00-mutation-testing.md)), so there is no `pmat` command to run for Lua mutation testing. The notes below describe the Lua support the removed subcommand carried; they are historical and do not run with a default `pmat` build.
 
-```bash
-pmat mutate --target src/main.lua
-```
-
-The Lua mutation adapter (`LuaAdapter`) provides:
+The Lua mutation adapter (`LuaAdapter`) carried:
 - **AST-based operators**: Arithmetic, relational, conditional, unary replacement
 - **Project root detection**: Finds `.busted`, `*.rockspec`, or `init.lua`
 - **Test runner integration**: Uses `busted` command with configurable timeout
 - **File extension**: `.lua`
 
-Mutation operators applied to Lua code:
+Mutation operators the removed subcommand applied to Lua code:
 - `+` ↔ `-`, `*` ↔ `/` (arithmetic)
 - `>` ↔ `<`, `>=` ↔ `<=`, `==` ↔ `~=` (relational)
 - `and` ↔ `or` (conditional)
