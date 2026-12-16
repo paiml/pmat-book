@@ -179,6 +179,19 @@ if [ "${1:-}" = "--probe-one" ]; then
     exit 0
 fi
 
+# Batched worker: xargs -n hands one worker a slice of commands, so the
+# per-command process start cost is paid once per batch. Each command is still
+# classified by probe_single_cmd, so every rule above applies to every command.
+if [ "${1:-}" = "--probe-batch" ]; then
+    shift
+    worker_errf=$(mktemp "${PF_RUNROOT:?}/err.XXXXXXXX") || exit 1
+    trap 'rm -f "$worker_errf"' EXIT
+    for cmd in "$@"; do
+        probe_single_cmd "$cmd" "$worker_errf"
+    done
+    exit 0
+fi
+
 # ------------------------------------------------------------------ main mode
 SELF=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || { echo "FAIL: cannot cd to the book root" >&2; exit 2; }
@@ -228,7 +241,7 @@ while [ $# -gt 0 ]; do
         --execute)  MODE="execute" ;;
         --src)      SRC_DIR="${2:?--src needs a directory}"; shift ;;
         --baseline) BASELINE_FILE="${2:?--baseline needs a file}"; shift ;;
-        --jobs)     JOBS="${2:?--jobs needs a number}"; shift ;;
+        --jobs)     JOBS="${2-}"; case "$JOBS" in ''|*[!0-9]*) echo "FAIL: --jobs needs a whole number, got '$JOBS'" >&2; exit 2 ;; esac; JOBS=$((10#$JOBS)); shift ;;
         --timeout)  TIMEOUT="${2:?--timeout needs seconds}"; case "$TIMEOUT" in ''|*[!0-9]*) echo "FAIL: --timeout needs whole seconds, got '$TIMEOUT'" >&2; exit 2 ;; esac; shift ;;
         --budget)   BUDGET="${2:?--budget needs seconds}"; shift ;;
         --report)   REPORT="${2:?--report needs a file}"; shift ;;
@@ -385,9 +398,18 @@ export PF_MODE="$MODE" PF_TIMEOUT="$TIMEOUT" PF_PMAT="$PMAT" \
        PF_RUNROOT="$WORKROOT/run" PF_FIXTURE="$FIXTURE"
 
 started=$SECONDS
+BATCH_SIZE=32
+[ "$MODE" = "execute" ] && BATCH_SIZE=4
+# Never hand one worker more than its share of the corpus. A batch larger than
+# n/JOBS leaves most workers idle and runs a small chapter's probes one after
+# another; a few slow probes then exhaust the budget (selftest: 20 hanging
+# probes, --budget 30, must be counted as timeouts, not as a budget overrun).
+share=$n; [ "$JOBS" -gt 0 ] && share=$(( (n + JOBS - 1) / JOBS ))   # --jobs 0 is unlimited: no division
+[ "$share" -lt 1 ] && share=1
+[ "$BATCH_SIZE" -gt "$share" ] && BATCH_SIZE=$share
 cut -f3 "$CORPUS.cmds" \
   | tr '\n' '\0' \
-  | timeout "$BUDGET" xargs -0 -P "$JOBS" -I{} "$SELF" --probe-one '{}' > "$RESULTS"
+  | timeout "$BUDGET" xargs -0 -P "$JOBS" -n "$BATCH_SIZE" "$SELF" --probe-batch > "$RESULTS"
 sweep_status=${PIPESTATUS[2]}   # xargs, NOT the last stage of the pipe
 elapsed=$((SECONDS - started))
 
