@@ -241,7 +241,7 @@ while [ $# -gt 0 ]; do
         --execute)  MODE="execute" ;;
         --src)      SRC_DIR="${2:?--src needs a directory}"; shift ;;
         --baseline) BASELINE_FILE="${2:?--baseline needs a file}"; shift ;;
-        --jobs)     JOBS="${2:?--jobs needs a number}"; shift ;;
+        --jobs)     JOBS="${2-}"; case "$JOBS" in ''|*[!0-9]*) echo "FAIL: --jobs needs a whole number, got '$JOBS'" >&2; exit 2 ;; esac; JOBS=$((10#$JOBS)); shift ;;
         --timeout)  TIMEOUT="${2:?--timeout needs seconds}"; case "$TIMEOUT" in ''|*[!0-9]*) echo "FAIL: --timeout needs whole seconds, got '$TIMEOUT'" >&2; exit 2 ;; esac; shift ;;
         --budget)   BUDGET="${2:?--budget needs seconds}"; shift ;;
         --report)   REPORT="${2:?--report needs a file}"; shift ;;
@@ -404,7 +404,8 @@ BATCH_SIZE=32
 # n/JOBS leaves most workers idle and runs a small chapter's probes one after
 # another; a few slow probes then exhaust the budget (selftest: 20 hanging
 # probes, --budget 30, must be counted as timeouts, not as a budget overrun).
-share=$(( (n + JOBS - 1) / JOBS )); [ "$share" -lt 1 ] && share=1
+share=$n; [ "$JOBS" -gt 0 ] && share=$(( (n + JOBS - 1) / JOBS ))   # --jobs 0 is unlimited: no division
+[ "$share" -lt 1 ] && share=1
 [ "$BATCH_SIZE" -gt "$share" ] && BATCH_SIZE=$share
 cut -f3 "$CORPUS.cmds" \
   | tr '\n' '\0' \

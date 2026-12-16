@@ -16,6 +16,8 @@
 #   ASSERTED   --compare-report names only the NEW failures, never a pre-existing one.
 #   ASSERTED   a missing, empty, or non-regular (e.g. a directory) --compare-report
 #              makes the gate exit 2.
+#   ASSERTED   flags --jobs 0 and --jobs 08 match --jobs 1 (0 is unlimited, 08 is
+#              decimal), and --jobs abc or an empty value exits 2 with a named diagnostic.
 #   ASSERTED   exit 2 with a non-clap application message is UNMEASURED: the gate
 #              exits 2 and names the case, and it is never a parse failure.
 #   NOT ASSERTED  wall-clock time. Elapsed seconds are logged for information
@@ -410,6 +412,47 @@ if [ "$st_fdrop" -eq 2 ] && grep -qF -- "FAIL: probed" "$WORK/fl-drop.log"; then
     pass "flags-lost-result" "a flags worker that drops a result makes the gate exit 2 with a probed-count diagnostic"
 else
     fail "flags-lost-result" "dropped flags result: expected exit 2 + 'FAIL: probed', got exit $st_fdrop"
+fi
+
+# 9. flags --jobs values, each with main's verdict. 0 is main's "unlimited" (xargs -P 0):
+# it must not divide by zero, and must give the same verdicts as --jobs 1. 08 is
+# decimal 8, not octal: same verdicts as --jobs 1. abc and an empty value are
+# configuration errors: exit 2 with a named diagnostic, and no probe runs. All four use
+# the stub pmat, so the installed pmat is not consulted.
+PMAT="$flags_eq/bin/pmat" bash scripts/verify-documented-flags.sh --src "$flags_eq/src" --no-ratchet \
+    --jobs 0 --report "$flags_eq/j0.tsv" >"$flags_eq/j0.log" 2>&1; sj0=$?
+PMAT="$flags_eq/bin/pmat" bash scripts/verify-documented-flags.sh --src "$flags_eq/src" --no-ratchet \
+    --jobs 08 --report "$flags_eq/j08.tsv" >"$flags_eq/j08.log" 2>&1; sj08=$?
+PMAT="$flags_eq/bin/pmat" bash scripts/verify-documented-flags.sh --src "$flags_eq/src" --no-ratchet \
+    --jobs abc >"$flags_eq/jabc.log" 2>&1; sjabc=$?
+PMAT="$flags_eq/bin/pmat" bash scripts/verify-documented-flags.sh --src "$flags_eq/src" --no-ratchet \
+    --jobs "" >"$flags_eq/jempty.log" 2>&1; sjempty=$?
+sort "$flags_eq/j0.tsv" > "$flags_eq/j0.sorted" 2>/dev/null
+sort "$flags_eq/j08.tsv" > "$flags_eq/j08.sorted" 2>/dev/null
+if [ "$sj0" -eq 0 ] && [ -s "$flags_eq/j0.sorted" ] \
+    && cmp -s "$flags_eq/j0.sorted" "$flags_eq/j1.sorted" \
+    && grep -qF -- "PROBED=$flags_n MODE=" "$flags_eq/j0.log"; then
+    pass "flags-jobs-zero" "--jobs 0 exits 0 and matches --jobs 1 on every verdict over $flags_n commands"
+else
+    fail "flags-jobs-zero" "--jobs 0: expected exit 0 with verdicts equal to --jobs 1, got exit $sj0"
+fi
+if [ "$sj08" -eq 0 ] && [ -s "$flags_eq/j08.sorted" ] \
+    && cmp -s "$flags_eq/j08.sorted" "$flags_eq/j1.sorted" \
+    && grep -qF -- "PROBED=$flags_n MODE=" "$flags_eq/j08.log"; then
+    pass "flags-jobs-leading-zero" "--jobs 08 is read as decimal 8: exits 0 and matches --jobs 1 on every verdict"
+else
+    fail "flags-jobs-leading-zero" "--jobs 08: expected exit 0 with verdicts equal to --jobs 1, got exit $sj08"
+fi
+if [ "$sjabc" -eq 2 ] && grep -qF -- "FAIL: --jobs needs a whole number, got 'abc'" "$flags_eq/jabc.log" \
+    && ! grep -qF -- "PROBED=" "$flags_eq/jabc.log"; then
+    pass "flags-jobs-nonnumeric" "--jobs abc exits 2 with a named diagnostic and probes nothing"
+else
+    fail "flags-jobs-nonnumeric" "--jobs abc: expected exit 2 with the --jobs diagnostic, got exit $sjabc"
+fi
+if [ "$sjempty" -eq 2 ] && grep -qF -- "FAIL: --jobs needs a whole number, got ''" "$flags_eq/jempty.log"; then
+    pass "flags-jobs-empty" "--jobs with an empty value exits 2 with a named diagnostic"
+else
+    fail "flags-jobs-empty" "--jobs '': expected exit 2 with the --jobs diagnostic, got exit $sjempty"
 fi
 
 echo ""
