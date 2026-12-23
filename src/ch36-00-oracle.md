@@ -2,6 +2,12 @@
 
 The PMAT Oracle provides automated, iterative quality improvement using the Toyota Way PDCA (Plan-Do-Check-Act) cycle with Compiler-In-The-Loop (CITL) verification. It combines ALL native Rust signals with PMAT's analysis capabilities to achieve convergent quality improvement.
 
+> **Changed in 3.75.1.** `pmat oracle fix` never fixed anything: no part of PMAT
+> proposes a fix. Up to 3.75.0 it ran `cargo` again and again and exited 0. Since
+> 3.75.1 it exits 2 and says so. `pmat oracle fix --dry-run` counts what `rustc`,
+> `clippy` and the tests report. Where this chapter speaks of applied fixes, a
+> confidence or a rising score, it describes a plan and not the program.
+
 ## Overview
 
 The Oracle system implements five Toyota Way principles:
@@ -15,8 +21,8 @@ The Oracle system implements five Toyota Way principles:
 ## Quick Start
 
 ```bash
-# Run automated quality improvement loop
-pmat oracle fix --path ./my-project
+# Count what rustc, clippy and the tests report
+pmat oracle fix --dry-run --path ./my-project
 
 # Check current quality status
 pmat oracle status --path ./my-project
@@ -29,7 +35,8 @@ pmat oracle single --path ./my-project --format markdown
 
 ### `pmat oracle fix`
 
-Runs the full PDCA improvement loop until convergence or maximum iterations.
+Planned: the full PDCA improvement loop until convergence or maximum iterations.
+Only `--dry-run` works.
 
 ```bash
 pmat oracle fix [OPTIONS]

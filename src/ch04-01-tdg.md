@@ -169,9 +169,10 @@ pmat analyze tdg -p . --ml
 > ```
 >
 > That refusal is the feature: the flag will not quietly relabel heuristic
-> scores as model output. On the *top-level* `pmat tdg . --ml` the flag is
-> silently ignored and you get the ordinary heuristic grade. Do not build a
-> workflow on either form until GH-97 lands.
+> scores as model output. Since 3.75.1 the *top-level* `pmat tdg . --ml` is
+> refused in the same way; up to 3.75.0 it silently ignored the flag and showed
+> the ordinary heuristic grade. Do not build a workflow on either form until
+> GH-97 lands.
 
 ### Example Output
 
