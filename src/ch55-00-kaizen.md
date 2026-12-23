@@ -69,7 +69,7 @@ For complex fixes that require AI reasoning, kaizen can spawn sub-agents:
 # Enable AI sub-agents for complex fixes
 pmat kaizen --agent
 
-# Limit concurrent agents (default: 3)
+# Start at most two agents, one after another (default: 3)
 pmat kaizen --agent --max-agents 2
 ```
 

@@ -437,8 +437,11 @@ The related subcommands are `create-subagent`, `create-all-subagents`,
 pmat scaffold wasm -n my_wasm_project
 ```
 
-Options: `-w` / `--framework` (`wasm-labs` (default), `pure-wasm`), `-f` /
-`--features`, `-l` / `--quality`, `-o` / `--output`, `--force`.
+Options: `-o` / `--output` (the directory in which the project is created) and
+`--force`. Every WASM project gets the same files, so `-w` / `--framework` takes
+only `wasm-labs`, `-l` / `--quality` only `strict`, and `-f` / `--features`
+nothing. Since 3.75.1 anything else exits 2; older versions accepted it and
+ignored it.
 
 ## Checking What You Generated
 
@@ -487,8 +490,8 @@ Use `--report-only` (alias `--no-fail`) for the report-and-exit-0 behaviour.
 | `pmat generate <CATEGORY> <TEMPLATE>` | e.g. `makefile rust/cli` | `-p k=v` (repeat), `-o`, `--create-dirs` |
 | `pmat validate <URI>` | e.g. `template://makefile/rust/cli` | `-p k=v` |
 | `pmat scaffold project <TOOLCHAIN>` | `rust`\|`deno`\|`python-uv` | `-t` (repeat), `-p k=v`, `--parallel` |
-| `pmat scaffold agent` | — | `-n`, `-t`, `-o`, `-l`, `-f`, `--force`, `--dry-run`, `-i` |
-| `pmat scaffold wasm` | — | `-n`, `-w`, `-o`, `-l`, `-f`, `--force` |
+| `pmat scaffold agent` | — | `-n`, `-t`, `-o`, `-l`, `--force`, `--dry-run` |
+| `pmat scaffold wasm` | — | `-n`, `-o`, `--force` |
 | `pmat scaffold list-templates` | — | — |
 | `pmat scaffold validate-template <PATH>` | template file | — |
 | `pmat scaffold list-subagents` | — | — |
