@@ -438,10 +438,10 @@ pmat scaffold wasm -n my_wasm_project
 ```
 
 Options: `-o` / `--output` (the directory in which the project is created) and
-`--force`. Every WASM project gets the same files, so `-w` / `--framework` takes
-only `wasm-labs`, `-l` / `--quality` only `strict`, and `-f` / `--features`
-nothing. Since 3.75.1 anything else exits 2; older versions accepted it and
-ignored it.
+`--force`. Every WASM project gets the same files. Older versions accepted
+`--framework pure-wasm`, `--features` and every `--quality`, and ignored them.
+Since 3.75.1 these exit 2; only the defaults `wasm-labs` and `strict` are left. A
+framework that PMAT does not know exits 1, as before.
 
 ## Checking What You Generated
 

@@ -178,7 +178,7 @@ Since 3.75.1 these exit with 2 and create nothing. Earlier versions ignored most
 
 - `scaffold agent` with `--features`, `--interactive`, a template of your own, or a template name that does not exist
 - `scaffold agent` with `--quality` for another template than `mcp-server`
-- `scaffold wasm` with `--features`, or with another framework than `wasm-labs`
+- `scaffold wasm` with `--framework pure-wasm`, `--features`, or another `--quality` than `strict`
 - `scaffold validate-template`, which called every existing file valid
 
 ## Next Steps
