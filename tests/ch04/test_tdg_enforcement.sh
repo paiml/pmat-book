@@ -104,6 +104,15 @@ echo "--- Check each commit"
 good > src/lib.rs
 check "install names both hooks" 0 "post-commit (baseline auto-update)" \
     pmat hooks install --tdg-enforcement
+if since_3_75_1; then
+    awk 'BEGIN { while (n++ < 501) print "// a line" }' > src/long.rs
+    git add -A
+    check "the first commit is checked, too" 1 "New file exceeds 500 lines" git commit -m "add a long file"
+    git rm -q -f src/long.rs
+    rm -f .pmat/baseline.json
+else
+    test_skip "the first commit is not checked before 3.75.1"
+fi
 echo "# Shapes" > README.md
 git add -A
 check "the first commit records a baseline" 0 "Initial baseline created" git commit -m "add a readme"

@@ -144,14 +144,17 @@ Installing PMAT hooks with TDG enforcement...
   - .git/hooks/post-commit (baseline auto-update)
 ```
 
-The first commit after that only records a baseline, `.pmat/baseline.json`.
-From the second one on, the pre-commit hook
+The first commit after that also records a baseline, `.pmat/baseline.json`. On
+each commit, the pre-commit hook
 
 1. refuses staged Rust files that `rustfmt` would change,
 2. compares the project with the baseline,
 3. asks for a B+ or better in new files,
 4. refuses staged Rust files of more than 500 lines that are new or have grown,
 5. runs `bashrs` on staged shell scripts and Makefiles, if you have it.
+
+There is nothing yet to compare the first commit with, so it skips steps 2 and 3.
+Before 3.75.1 it skipped steps 4 and 5, too.
 
 ```
 📊 Checking for quality regressions...
