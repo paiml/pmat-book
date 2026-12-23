@@ -438,7 +438,10 @@ pmat scaffold wasm -n my_wasm_project
 ```
 
 Options: `-o` / `--output` (the directory in which the project is created) and
-`--force`. Every WASM project gets the same files. Older versions accepted
+`--force` (write into an existing directory). Both work since 3.75.1: older
+versions always used the current directory and stopped at an existing one.
+
+Every WASM project gets the same files. Older versions accepted
 `--framework pure-wasm`, `--features` and every `--quality`, and ignored them.
 Since 3.75.1 these exit 2; only the defaults `wasm-labs` and `strict` are left. A
 framework that PMAT does not know exits 1, as before.
