@@ -225,8 +225,9 @@ claim. It never changes code, and it does not test the claim again:
 ```
 
 It is on for the PMAT profile. For the other profiles, switch it on in
-`.pmat-work/config.toml` with `[dbc.rescue]` and `enabled = true`. It prints
-nothing any more when a work item has three records.
+`.pmat-work/config.toml` with `[dbc.rescue]` and `enabled = true`. When a work
+item has three records, it only prints
+`Rescue attempt limit reached (3/3). Manual resolution required.`
 
 | Failed claim | Command in the advice |
 |--------------|------------------------|

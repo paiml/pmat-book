@@ -1034,7 +1034,7 @@ In PMAT:
 │                            ↓                                │
 │                    pmat work complete                       │
 │  ┌─────────────────────────────────────────────────────────┐│
-│  │ 17 FALSIFICATION CLAIMS TESTED:                         ││
+│  │ 18 FALSIFICATION CLAIMS TESTED:                         ││
 │  │   1. Manifest integrity    10. Spec quality              ││
 │  │   2. Meta-falsification    11. Roadmap update            ││
 │  │   3. Coverage gaming       12. GitHub sync               ││
@@ -1058,7 +1058,9 @@ In PMAT:
 └─────────────────────────────────────────────────────────────┘
 ```
 
-### The 17 Falsifiable Claims
+### The 18 Falsifiable Claims
+
+The profile of a work item decides which claims apply, and newer versions add some. `pmat work complete` prints each claim that it tests.
 
 | # | Claim | Falsification Test | Severity |
 |---|-------|-------------------|----------|

@@ -431,7 +431,7 @@ Every row verified against pmat 3.32.0:
 
 | Command | Required arguments | Notes |
 |---------|--------------------|-------|
-| `pmat roadmap init` | `--version`, `--title` | Also `--duration-days`, `--priority`. `docs/execution/` must exist |
+| `pmat roadmap init` | `--version`, `--title` | Also `--duration-days`, `--priority`. Up to 3.75.0 `docs/execution/` must exist |
 | `pmat roadmap status` | — | `--sprint`, `--task`, `--format` |
 | `pmat roadmap todos` | — | Writes `todos.md`. `--output`, `--sprint`, `--include-quality-gates`. No `--format` |
 | `pmat roadmap start` | `<TASK_ID>` | `--create-branch` |

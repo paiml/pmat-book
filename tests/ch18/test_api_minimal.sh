@@ -72,7 +72,7 @@ edition = "2021"
 EOF
 
 echo "=== Test 1: Initialize Roadmap Sprint ==="
-# The directory must already exist: pmat roadmap init does not create docs/execution/.
+# Up to 3.75.0 the directory must already exist. Since 3.75.1 pmat roadmap init creates it.
 mkdir -p docs/execution
 if pmat roadmap init --version "v1.0.0" --title "Core features" 2>/dev/null \
     && [ -s docs/execution/roadmap.md ]
