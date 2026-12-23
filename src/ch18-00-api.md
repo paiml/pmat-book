@@ -202,9 +202,9 @@ until curl -sf -m 2 http://127.0.0.1:8791/ \
 relative to the current directory. Two things about that are worth knowing before you
 start, because both cost a confused ten minutes otherwise:
 
-- **The directory must already exist.** `pmat roadmap init` does not create it; it
-  fails with `Failed to write roadmap to docs/execution/roadmap.md: No such file or
-  directory (os error 2)` and exit 1.
+- **The directory must already exist, up to 3.75.0.** There, `pmat roadmap init` fails
+  with `Failed to write roadmap to docs/execution/roadmap.md: No such file or directory
+  (os error 2)` and exit 1. Since 3.75.1 it creates the directory.
 - **Task IDs are exactly four digits.** The parser matches `PMAT-\d{4}`, so
   `PMAT-0001` is a task and `PMAT-001` is invisible — `pmat roadmap start PMAT-001`
   answers `Task PMAT-001 not found in roadmap`.

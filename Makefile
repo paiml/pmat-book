@@ -109,9 +109,10 @@ test-ch03:
 test-ch04:
 	@echo "🧪 Testing Chapter 4: Technical Debt Grading (TDG)..."
 	@mkdir -p test-results/ch04
-	@chmod +x tests/ch04/test_tdg.sh
+	@chmod +x tests/ch04/test_tdg.sh tests/ch04/test_tdg_enforcement.sh
 	@echo "Running Chapter 4 TDG tests..."
 	@tests/ch04/test_tdg.sh > test-results/ch04/test_tdg.log 2>&1 || { cat test-results/ch04/test_tdg.log; exit 1; }
+	@tests/ch04/test_tdg_enforcement.sh > test-results/ch04/test_tdg_enforcement.log 2>&1 || { cat test-results/ch04/test_tdg_enforcement.log; exit 1; }
 	@echo "✅ Chapter 4 TDG tests passed"
 
 test-ch05:
@@ -260,10 +261,10 @@ test-ch19:
 	@echo "✅ Chapter 19 tests passed"
 
 test-ch20:
-	@echo "🧪 Testing Chapter 20: AI-Powered Automated Refactoring..."
+	@echo "🧪 Testing Chapter 20: Refactoring with pmat..."
 	@mkdir -p test-results/ch20
-	@chmod +x tests/ch20/test_refactor_auto.sh
-	@tests/ch20/test_refactor_auto.sh > test-results/ch20/test_refactor_auto.log 2>&1 || { cat test-results/ch20/test_refactor_auto.log; exit 1; }
+	@chmod +x tests/ch20/test_refactoring.sh
+	@tests/ch20/test_refactoring.sh > test-results/ch20/test_refactoring.log 2>&1 || { cat test-results/ch20/test_refactoring.log; exit 1; }
 	@echo "✅ Chapter 20 tests passed"
 
 test-ch21:
@@ -273,7 +274,7 @@ test-ch21:
 	@tests/ch21/test_templates.sh > test-results/ch21/test_templates.log 2>&1 || { cat test-results/ch21/test_templates.log; exit 1; }
 	@echo "✅ Chapter 21 tests passed"
 
-test-all-chapters: test-scripts-named test-ch01 test-ch02 test-ch03 test-ch04 test-ch05 test-ch06 test-ch07 test-ch08 test-ch09 test-ch10 test-ch11 test-ch12 test-ch13 test-ch14 test-ch15 test-ch16 test-ch17 test-ch18 test-ch25 test-ch26 test-ch30 test-ch01-01-installation test-ch01-02-first-analysis test-ch09-precommit-hooks test-ch10-precommit test-ch13-performance test-ch14-large-codebases test-ch14-qdd test-ch15-issue-053-batch2 test-ch15-issue-053-batch3 test-ch15-issue-053-batch4 test-ch15-team-workflows test-ch16-cicd test-ch17-plugins test-ch18-api-server test-ch18-tool-count test-ch19-agent-monitoring test-ch19-ai test-ch20-refactor-interactive test-ch21-scaffold test-ch22-diagnostics test-ch22-health-monitoring test-ch23-benchmarks test-ch24-cache test-ch24-memory
+test-all-chapters: test-scripts-named test-ch01 test-ch02 test-ch03 test-ch04 test-ch05 test-ch06 test-ch07 test-ch08 test-ch09 test-ch10 test-ch11 test-ch12 test-ch13 test-ch14 test-ch15 test-ch16 test-ch17 test-ch18 test-ch25 test-ch26 test-ch30 test-ch01-01-installation test-ch01-02-first-analysis test-ch09-precommit-hooks test-ch10-precommit test-ch13-performance test-ch14-large-codebases test-ch14-qdd test-ch15-issue-053-batch2 test-ch15-issue-053-batch3 test-ch15-issue-053-batch4 test-ch15-team-workflows test-ch16-cicd test-ch17-plugins test-ch18-api-server test-ch18-tool-count test-ch19-agent-monitoring test-ch19-ai test-ch20 test-ch21-scaffold test-ch22-diagnostics test-ch22-health-monitoring test-ch23-benchmarks test-ch24-cache test-ch24-memory
 
 # Every chapter test script must be named by a target (see tests/test_makefile_names_every_script.sh).
 test-scripts-named:
@@ -354,9 +355,6 @@ test-ch19-agent-monitoring:
 
 test-ch19-ai:
 	@mkdir -p test-results/ch19 && tests/ch19/test_ai.sh > test-results/ch19/test_ai.log 2>&1 || { cat test-results/ch19/test_ai.log; exit 1; }
-
-test-ch20-refactor-interactive:
-	@mkdir -p test-results/ch20 && tests/ch20/test_refactor_interactive.sh > test-results/ch20/test_refactor_interactive.log 2>&1 || { cat test-results/ch20/test_refactor_interactive.log; exit 1; }
 
 test-ch21-scaffold:
 	@mkdir -p test-results/ch21 && tests/ch21/test_scaffold.sh > test-results/ch21/test_scaffold.log 2>&1 || { cat test-results/ch21/test_scaffold.log; exit 1; }

@@ -46,84 +46,124 @@ pmat work done PMAT-123
 
 Profiles determine which claims are included in a contract.
 
+`--without` takes the names in these tables, with or without the first part:
+`coverage` is `ensure.coverage`.
+
 ### Universal Profile (6 claims)
 
-The minimal profile that works for any language:
+The smallest profile. It is made for projects with a `Cargo.toml` too: without
+one, `require.compiles` fails, and nobody evaluates `invariant.compiles`.
 
-| Kind | Claim | Threshold |
-|------|-------|-----------|
-| Require | Clean working directory | - |
-| Require | Tests pass | - |
-| Invariant | No new SATD comments | - |
-| Invariant | File count stable | ±10% |
-| Ensure | Tests still pass | - |
-| Ensure | No regression in test count | - |
+| Claim | Meaning |
+|-------|---------|
+| `require.compiles` | there is a `Cargo.toml` |
+| `require.tests_exist` | at least one test exists (not checked by `work start`) |
+| `invariant.compiles` | `cargo check` passes |
+| `invariant.file_size` | no changed file has more than 500 lines |
+| `ensure.tests_pass` | all tests pass (the quality gates run those of the changed modules, `--skip-quality` leaves them out) |
+| `ensure.git_sync` | all changes are pushed |
 
 ### Rust Profile (14 claims)
 
-Extends Universal with Rust-specific checks:
+The claims of the universal profile and:
 
-| Kind | Claim | Threshold |
-|------|-------|-----------|
-| Invariant | No new clippy warnings | - |
-| Invariant | No unsafe added | - |
-| Invariant | File line limit | ≤ 500 LOC |
-| Invariant | Dependency count stable | ±5% |
-| Ensure | Coverage ≥ threshold | configurable |
-| Ensure | TDG grade ≥ baseline | per-function |
-| Ensure | Complexity ≤ threshold | configurable |
-| Ensure | No new dead code | - |
+| Claim | Meaning |
+|-------|---------|
+| `invariant.lint` | clippy passes |
+| `invariant.complexity` | no function has a complexity above 20 |
+| `ensure.no_regression` | no test fails that passed before |
+| `ensure.coverage` | the coverage is at least 95% |
+| `ensure.differential_coverage` | the changed lines are covered |
+| `ensure.supply_chain` | no dependency has a known vulnerability |
+| `ensure.examples_compile` | all examples compile and run |
+| `ensure.tdg_regression` | the TDG score is not below the baseline |
 
 ### PMAT Profile (25 claims)
 
-The strictest profile, used for PMAT's own development:
+The strictest profile, used for the development of PMAT. The claims of the Rust
+profile and:
 
-| Kind | Claim | Threshold |
-|------|-------|-----------|
-| Require | Index freshness | < 24h |
-| Require | CLAUDE.md configured | - |
-| Invariant | Mutation score stable | ≥ 80% |
-| Invariant | Property test coverage | ≥ baseline |
-| Ensure | Coverage ≥ 95% | strict |
-| Ensure | Spec score ≥ 95 | all specs |
-| Ensure | Zero falsified claims | all specs |
+| Claim | Meaning |
+|-------|---------|
+| `require.manifest_integrity` | no file of the baseline is missing |
+| `require.meta_falsification` | the falsifier finds a planted defect |
+| `invariant.satd` | no new TODO, FIXME or HACK |
+| `invariant.dead_code` | no new dead code |
+| `invariant.fix_chain` | no long chain of fixes of fixes |
+| `ensure.coverage_gaming` | nobody excluded code to raise the coverage |
+| `ensure.spec_quality` | the specification reaches its score |
+| `ensure.book_validation` | the book of PMAT validates |
+| `ensure.per_file_coverage` | every file has a coverage of at least 95% |
+| `ensure.variant_coverage` | all match arms are tested |
+| `ensure.cross_crate_parity` | the tests across crates pass |
 
 ## The Meyer Triad
 
 ### Require (Preconditions)
 
-Checked once when `pmat work start` is called. If any precondition fails, work cannot begin:
+`pmat work start` looks for the `Cargo.toml` of `require.compiles`. It says so
+when it does not check a precondition, and it warns, but still starts the work,
+when one is violated:
 
 ```bash
-$ pmat work start PMAT-456
-❌ Precondition failed: REQ-002 — Tests must pass before starting work
-   Run `cargo test` to fix, then retry.
+$ pmat work start T-1 --profile universal
+...
+   🔍 Evaluating 2 require clause(s)...
+      ✓  require.compiles: Cargo.toml exists
+      - require.tests_exist: At least one test exists, not checked here
+   ✓ 1 of 2 require clauses checked, none violated
 ```
 
 ### Invariant (Maintained Throughout)
 
-Checked at every checkpoint (`pmat work checkpoint`). Invariants must hold continuously:
+Checked at every checkpoint (`pmat work checkpoint`), and once more by
+`pmat work complete`:
 
 ```bash
-$ pmat work checkpoint PMAT-456
-  ✅ INV-001: No new compiler warnings
-  ✅ INV-002: No new SATD comments
-  ❌ INV-003: File line limit exceeded
-     → src/handlers/big_handler.rs: 523 lines (limit: 500)
+$ pmat work checkpoint FAST-1
+🔍 Running invariant checkpoint for: FAST-1
+
+  [invariant.compiles] ✓ Compiles successfully
+  [invariant.file_size] ✓ All changed files within 500 line limit
+  [invariant.lint] ✓ Lint clean
+  [invariant.complexity] - No function exceeds complexity 20: not evaluated here, `pmat work complete` tests it as a claim
+
+✓ Checkpoint recorded. 3 of 4 invariants evaluated, none violated.
+```
+
+A checkpoint exits with 0 also when an invariant is violated:
+
+```bash
+$ pmat work checkpoint T-1
+  [invariant.compiles] ✓ Compiles successfully
+  [invariant.file_size] ✗ 1 file(s) exceed 500 lines: src/long.rs: 600 lines
+
+⚠ 1 invariant(s) violated. Fix before completion.
 ```
 
 ### Ensure (Postconditions)
 
-Checked when work is completed (`pmat work done`). All postconditions must pass:
+Checked by `pmat work complete` (or `pmat work done`). A violated one blocks, and
+so does one that nobody could measure:
 
 ```bash
-$ pmat work done PMAT-456
-  ✅ ENS-001: Tests pass
-  ✅ ENS-002: Coverage 96.2% (≥ 95%)
-  ✅ ENS-003: TDG grade A (≥ baseline A)
-  ❌ ENS-004: Complexity regression
-     → parse_config(): cyclomatic 32 (limit: 30)
+$ pmat work complete FAST-1
+...
+[6/13] No function exceeds complexity 20
+      Falsification: Analyzing function complexity... 1 function(s) exceed complexity 20: deep (72)
+      Result: FAILED
+...
+❌ FALSIFICATION RESULT: BLOCKED (4 failure(s), 0 not measured, 0 warning(s))
+
+Must be fixed or measured:
+  - [4] Total coverage >= 95%: 66.7% < 95.0% threshold
+  - [6] No function exceeds complexity 20: 1 function(s) exceed complexity 20: deep (72)
+  - [7] No vulnerable dependencies added: supply chain check failed: cargo deny check failed (cached 0 min ago)
+  - [9] All changes pushed: branch has no upstream (nothing pushed), 1 uncommitted file(s): docs/roadmaps/roadmap.yaml
 ```
+
+See [Chapter 34](ch34-00-workflow-management.md) for the other options of this
+command.
 
 ## Subcontracting
 
@@ -138,102 +178,85 @@ pmat work done PMAT-789
 # Can strengthen to 90%, cannot weaken to 80%
 pmat work start PMAT-789 --iteration 2
 
-# This would fail:
-# ❌ Subcontracting violation: postcondition weakened
-#    ENS-001 coverage: 85% → 80% (must be monotonically non-decreasing)
+# With a limit of 80% this fails:
+# Error: iteration 2 must not ask for less than iteration 1: postcondition weakened: ensure.coverage
 ```
+
+The limits come from `[dbc.thresholds]` in `.pmat-work/config.toml`. Leaving out a
+claim of the iteration before, with `--without` or a smaller profile, fails as
+well. Up to 3.75.0 PMAT named the violation and started the work all the same.
 
 ## Stack Manifests
 
-Third-party tool stacks can define their own claims via `.dbc-stack.toml`:
+A file `.dbc-stack.toml` in the project chooses the claims for a tool stack:
 
 ```toml
 [stack]
-name = "nextjs-stack"
+name = "web"
 version = "1.0.0"
-extends = "universal"  # Inherit universal claims
+extends = "universal"   # or "rust", "pmat"
 
-[[require]]
+[[ensure]]
 id = "npm-audit"
 description = "No critical vulnerabilities"
 check = "npm audit --audit-level=critical"
-timeout = 60
-
-[[ensure]]
-id = "lighthouse-perf"
-description = "Lighthouse performance score ≥90"
-check = "npx lighthouse --output=json http://localhost:3000"
-metric_pattern = "performance.*?([\\d.]+)"
-threshold = { metric = "perf_score", op = "Gte", value = 0.9 }
-
-[[rescue]]
-for_clause = "lighthouse-perf"
-strategy = "diagnose"
-command = "npx lighthouse http://localhost:3000 --view"
-guidance = "Check render-blocking resources and image optimization"
 ```
 
-### Security Restrictions
-
-Stack manifest commands are validated against security restrictions:
-
-- No pipe to shell (`| sh`, `| bash`)
-- No backtick substitution (`` `cmd` ``)
-- No `$()` command substitution
-- No network fetch + execute (`curl | bash`)
-- No redirect to executable with chmod
-
-### TOFU Trust Model
-
-Stack manifests use Trust On First Use (TOFU):
-
-```bash
-# First use: prompted to review and trust
-$ pmat work start TASK-001 --stack ./nextjs-stack.toml
-⚠️  New stack manifest: nextjs-stack v1.0.0
-   Commands: npm audit, npx lighthouse
-   Trust this manifest? [y/N]
-
-# Subsequent uses: trusted if hash matches
-$ pmat work start TASK-002 --stack ./nextjs-stack.toml
-✅ Stack nextjs-stack v1.0.0 (trusted)
-```
+**PMAT does not run the commands of such claims yet.** Up to 3.75.0 it counted
+them as "checked at completion" and never tested them. Since 3.75.1
+`pmat work start` refuses them with exit code 2. Leave the claim out with
+`--without npm-audit`, or choose a profile with `--profile`, and run the command
+in your CI instead. A file without claims of its own works,
+and one that PMAT cannot read is an error (exit code 4).
 
 ## Rescue Protocol
 
-When postconditions fail, the rescue protocol attempts automated recovery:
+When `pmat work complete` stops, PMAT can print what to do about each failed
+claim. It never changes code, and it does not test the claim again:
 
 ```
-┌──────────────┐     ┌──────────────┐     ┌──────────────┐
-│  Claim Fails │────▶│  Strategy    │────▶│  Execute     │
-│              │     │  Selection   │     │  Rescue      │
-└──────────────┘     └──────────────┘     └──────┬───────┘
-                                                  │
-                                           ┌──────▼───────┐
-                                           │  Re-test     │
-                                           │  (max 3)     │
-                                           └──────────────┘
+🚑 Rescue Protocol (DbC §6.2):
+   [Total coverage >= 95%] Strategy: CoverageGapAnalysis
+      Coverage gap analysis: scan for uncovered functions in modified files
+      → Run: pmat query --coverage-gaps --limit 10
+      → Write tests targeting uncovered functions
+      → Re-run: pmat work complete <id>
+      📋 Rescue record: ./.pmat-work/T-1/rescue/rescue-7236bec4-….json
 ```
 
-Rescue strategies by claim type:
+It is on for the PMAT profile. For the other profiles, switch it on in
+`.pmat-work/config.toml` with `[dbc.rescue]` and `enabled = true`. It prints
+nothing any more when a work item has three records.
 
-| Claim Type | Strategy | Action |
-|------------|----------|--------|
-| Coverage | `auto-fix` | Run `pmat oracle` to generate tests |
-| Complexity | `diagnose` | Run `pmat analyze complexity` |
-| TDG | `diagnose` | Run `pmat analyze tdg` |
-| SATD | `guidance` | Show SATD locations |
-| Stack | `command` | Run manifest rescue command |
+| Failed claim | Command in the advice |
+|--------------|------------------------|
+| Coverage | `pmat query --coverage-gaps --limit 10` |
+| Complexity | `pmat analyze complexity` |
+| TDG | `pmat five-whys "TDG regression"` |
+| SATD | `pmat analyze satd` |
+| Dead code | `pmat analyze dead-code` |
+| Supply chain | `cargo audit` |
+| Pushed changes | `git push origin HEAD` |
 
 ## Contract Quality
 
 The `--without` flag excludes claims from a contract. Contract quality tracks what percentage of applicable claims are active:
 
 ```bash
-$ pmat work start PMAT-123 --without coverage --without complexity
-⚠️  Contract quality: 75% (Strong) — 15/20 claims active
-   Excluded: ENS-001 (coverage), ENS-004 (complexity)
+$ pmat work start FAST-1 --without coverage --without complexity
+...
+   require:   2 clauses (checked at start)
+   invariant: 3 clauses (checked at each checkpoint)
+   ensure:    7 clauses (checked at completion)
+   excluded:  2 claims (via --without)
+   quality:   86% (Strong) [12/14]
+   --without coverage
+   --without complexity
 ```
+
+`coverage` stands for `ensure.coverage`. A name that does not exist is an error,
+and the message lists the names that do. Up to 3.75.0 only the long names worked:
+the short ones were printed as excluded, and tested all the same.
 
 Quality ratings:
 - **Excellent**: ≥ 90% claims active
@@ -373,34 +396,29 @@ Codebase scoring dimensions:
 - **Mean drift**: average drift bound (lower is better)
 - **Composite**: 40% mean_score + 25% coverage + 20% lint_pass + 15% freshness
 
-## Runtime Violation Tracking (v1.2.0)
-
-Based on the ABC framework (arXiv:2602.22302), runtime violations are tracked for stack manifest commands:
-
-- **Command failures**: non-zero exit codes recorded with command and exit code
-- **Timing anomalies**: execution times >3 sigma from rolling 50-observation mean
-- **Trust violations**: manifest content hash changes detected
-
-Violation data is persisted to `.pmat-work/{id}/violations/tracker.json` and used to detect elevated violation sessions (>2x historical average).
-
-A **content hash chain** links trust decisions: each trust entry contains `chain_hash = SHA256(content_hash + prev_hash)`, preventing trust history tampering.
-
 ## Configuration
 
-DbC settings in `.pmat-work/dbc-config.toml`:
+PMAT reads the settings of the contracts from `.pmat-work/config.toml`:
 
 ```toml
-# Override default thresholds
-[thresholds]
-coverage_pct = 95.0
-max_complexity = 25
-max_file_lines = 500
-tdg_grade_minimum = "A"
+[dbc]
+profile = "rust"            # or "universal", "pmat", "custom" (with claims = [...])
 
-# Profile defaults
-[profile]
-default = "rust"
+[dbc.thresholds]
+coverage_pct = 80.0
+max_complexity = 25
+max_file_lines = 700
+
+[dbc.rescue]
+enabled = true
 ```
+
+`pmat work start --profile rust` writes the profile into this file.
+
+Up to 3.75.0 the thresholds were shown in the contract, but
+`pmat work complete` tested the built-in ones: 95% coverage, complexity 20 and
+500 lines. Since 3.75.1 it tests yours, and `pmat work start` refuses a file
+that it cannot use (exit code 4).
 
 ## Running the Example
 

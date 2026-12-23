@@ -382,27 +382,27 @@ Error: Agent name must be alphanumeric with underscores only
 Exit code 1. A hyphen is rejected because the name becomes a crate and module
 name. Use `code_analyzer`.
 
-Other options: `-l` / `--quality` (`standard`, `strict` (default), `extreme`),
-`-f` / `--features` (comma-separated), `--force` to overwrite an existing
-directory, and `--deterministic-core <SPEC>` for hybrid agents.
+Other options: `-l` / `--quality` (`standard`, `strict` (default), `extreme`)
+sets the limits in the quality gates file of the template `mcp-server`.
+`--force` writes into an existing directory; since 3.75.1 every file it
+replaces is kept as `<file>.pmat-backup`. The template `hybrid` needs
+`--deterministic-core <SPEC>` and `--probabilistic-wrapper <SPEC>`.
 
-`-i` / `--interactive` is not available in pmat 3.44.0. It exits 1 with
-`Error: Interactive mode is not available. Use explicit arguments instead`,
-so pass `-n` and `-t` explicitly.
+`-f` / `--features` never changed the generated files. Since 3.75.1 it exits 2
+and says so. `-i` / `--interactive` is not available either and exits 2 (up to
+3.75.0 with 1), so pass `-n` and `-t` explicitly.
 
 ### Validating an agent template
 
-```bash
-pmat scaffold validate-template nope.yaml
-```
+There is no format for template files yet, so `pmat scaffold validate-template`
+has nothing to check. Up to 3.75.0 it called every existing file a valid
+template. Since 3.75.1 it exits 2:
 
 ```
-🔍 Validating template: nope.yaml
-❌ Template validation failed:
-   Template not found: nope.yaml
+Error: README.md was not checked: there is no format for template files yet
+`pmat scaffold validate-template` is not implemented;
+`pmat scaffold list-templates` shows the built-in templates
 ```
-
-The path argument is a template *file*, not a template name.
 
 ## Claude Code Sub-Agents
 

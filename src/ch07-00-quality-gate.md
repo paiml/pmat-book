@@ -92,6 +92,8 @@ pmat quality-gate --checks complexity
 - **Cyclomatic**: Recommended ≤ 25, Maximum ≤ 30
 - **Cognitive**: Recommended ≤ 20, Maximum ≤ 25
 
+Tests, examples, benchmarks and scripts are not judged.
+
 ### Technical Debt Detection (SATD)
 
 Track Self-Admitted Technical Debt markers:
@@ -321,9 +323,18 @@ Thresholds are configured in `.pmat-gates.toml` (project root). CLI flags overri
 
 ### Complexity Thresholds
 
-Built-in complexity thresholds (not currently CLI-configurable):
-- **Cyclomatic**: Recommended ≤ 25, Maximum ≤ 30
-- **Cognitive**: Recommended ≤ 20, Maximum ≤ 25
+The maximum for cyclomatic complexity is 30, and for cognitive complexity 25. Set
+your own in `pmat.toml`:
+
+```toml
+# pmat.toml
+[quality]
+max_complexity = 20
+max_cognitive_complexity = 15
+```
+
+For one run, `--max-complexity-p99 10` changes the maximum for cyclomatic
+complexity. Up to 3.75.0 PMAT accepted this option and ignored it.
 
 ### Dead Code Threshold
 
@@ -371,7 +382,15 @@ pmat quality-gate --file src/payment.rs
 pmat quality-gate --file src/payment.rs --format json
 ```
 
-Single file analysis runs the same checks but scoped to one file. The output format is identical to project-wide analysis, with violations filtered to the target file.
+A single file gets the checks that make sense for one file: complexity, dead code,
+SATD and security. The other checks need the whole project, and PMAT says that it
+skips them. Without a limit of your own, the maximum for cyclomatic complexity is
+50 here.
+
+Cognitive complexity is checked for a single Rust file; for other languages PMAT
+says that it is not. Up to 3.75.0 the check looked at the cyclomatic complexity
+of Rust files only: a file in another language, or a function with a high
+cognitive complexity, passed.
 
 ## CI/CD Integration
 
@@ -389,11 +408,13 @@ pmat quality-gate --fail-on-violation --checks complexity,satd,entropy
 
 ### Exit Codes
 
-Quality gates return meaningful exit codes:
+- **0**: no blocking violation, or `--report-only`
+- **1**: a violation, or a path that does not exist
+- **2**: an option or a check name that does not exist
 
-- **0**: All checks passed (or `--fail-on-violation` not set)
-- **1**: Quality gate violations found
-- **2**: Analysis failed (tool error)
+The gate fails on a violation without any option since 3.32.0;
+`--fail-on-violation` changes nothing any more. With `--report-only` it prints
+the violations and exits with 0.
 
 ### GitHub Actions Integration
 
@@ -586,8 +607,12 @@ If you still see false positives, exclude additional paths:
 # exclude = ["examples/**", "benches/**", "generated/**"]
 ```
 
-#### Coverage Shows 0%
-Coverage reads from `.pmat/coverage-cache.json`. Run `make coverage` first to populate the cache.
+#### Coverage Was Not Measured
+
+The coverage check reads `.pmat/coverage-cache.json` or
+`.pmat-metrics/coverage.json`. Without one of them it fails and says that the
+coverage was not measured. Run your coverage tool first, or leave the check out
+with `--checks`.
 
 ## Best Practices
 

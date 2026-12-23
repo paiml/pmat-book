@@ -1,704 +1,185 @@
 # Chapter 6: The Scaffold Command - Project and Agent Generation
 
 <!-- DOC_STATUS_START -->
-**Chapter Status**: ✅ 100% Working (8/8 examples)
+**Chapter Status**: ✅ 100% Working (9/9 examples)
 
 | Status | Count | Examples |
 |--------|-------|----------|
-| ✅ Working | 8 | All scaffold features tested |
-| ⚠️ Not Implemented | 0 | Planned for future versions |
+| ✅ Working | 9 | Run with PMAT 3.75.1 |
+| ⚠️ Not Implemented | 0 | See "What PMAT Refuses" |
 | ❌ Broken | 0 | Known issues, needs fixing |
 | 📋 Planned | 0 | Future roadmap features |
 
-*Last updated: 2025-09-09*  
-*PMAT version: pmat 2.213.1*  
-*Test-Driven: All examples validated in `tests/ch06/test_scaffold.sh`*
+*Last updated: 2026-12-23*  
+*PMAT version: pmat 3.75.1*  
+*Test-Driven: `tests/ch06/test_scaffold.sh`*
 <!-- DOC_STATUS_END -->
 
-## Automated Project and Agent Generation
+`pmat scaffold` writes the first files of a project, so that you don't start from an empty folder. It has four kinds of output:
 
-The `pmat scaffold` command provides powerful scaffolding capabilities for creating complete projects and sophisticated MCP agents. It automates the tedious setup process while ensuring best practices, proper structure, and production-ready code.
+| Command | What it creates |
+|---|---|
+| `pmat scaffold project` | A Makefile, a README and a `.gitignore` for a Rust, Deno or Python project |
+| `pmat scaffold agent` | A Rust project for an agent, for example an MCP server |
+| `pmat scaffold wasm` | A Rust library for WebAssembly |
+| `pmat scaffold create-subagent` | A sub-agent definition for Claude Code |
 
-## Project Scaffolding
+> **Changed in 3.75.1.** Earlier versions of this chapter described templates, features, configuration files and an interactive mode that do not exist. The commands below were all run with 3.75.1.
 
-### Basic Project Setup
-
-Generate complete project structures with toolchain-specific templates:
-
-```bash
-# Scaffold a Rust project
-pmat scaffold project rust
-
-# Scaffold with specific templates
-pmat scaffold project rust --templates=makefile,readme,gitignore
-
-# Scaffold with parameters
-pmat scaffold project rust \
-    --templates=cli,lib \
-    -p project_name=my-tool \
-    -p description="My tool" \
-    -p author="Your Name"
-```
-
-pmat 3.44.0 writes the project to `./<project_name>/`. An unrecognised parameter
-such as `--param name=` is ignored and the project lands in `./project/`, with exit 0.
-
-### Supported Toolchains
-
-PMAT supports multiple development toolchains:
-
-```bash
-# Rust projects
-pmat scaffold project rust --templates=cli,lib,makefile
-
-# Deno/TypeScript projects  
-pmat scaffold project deno --templates=api,frontend,makefile
-
-# Python with uv package manager
-pmat scaffold project python-uv --templates=cli,lib,requirements
-```
-
-### Available Templates
-
-Each toolchain provides specialized templates:
-
-**Rust Templates:**
-- `cli` - Command-line application with clap
-- `lib` - Library crate with proper structure
-- `makefile` - Comprehensive build automation
-- `readme` - Documentation with examples
-- `gitignore` - Rust-specific ignore patterns
-
-**Deno Templates:**
-- `api` - RESTful API server
-- `frontend` - Web frontend application
-- `makefile` - Deno-specific build tasks
-- `readme` - TypeScript project documentation
-
-**Python Templates:**
-- `cli` - Click-based command-line tool
-- `lib` - Package with proper structure
-- `requirements` - Dependency management
-- `makefile` - Python development tasks
-
-### Example: Full Rust Project
+## Project Files
 
 ```bash
 pmat scaffold project rust \
-    --templates=cli,makefile,readme,gitignore \
-    -p project_name=code-analyzer \
-    -p author="Development Team" \
-    -p description="Static code analysis tool"
+    --templates makefile,readme,gitignore \
+    -p project_name=my_tool \
+    -p description="My tool"
 ```
 
-**Generated Structure:**
-```
-code-analyzer/
-├── Cargo.toml
-├── src/
-│   └── main.rs
-├── Makefile
-├── README.md
-├── .gitignore
-└── tests/
-    └── cli_tests.rs
+```text
+✅ Created: my_tool/README.md
+✅ Created: my_tool/Makefile
+✅ Created: my_tool/.gitignore
+
+🚀 Project scaffolded successfully!
 ```
 
-**Generated Cargo.toml:**
-```toml
-[package]
-name = "code-analyzer"
-version = "0.1.0"
-edition = "2021"
-authors = ["Development Team"]
-description = "Static code analysis tool"
+There are three templates, `makefile`, `readme` and `gitignore`, and three toolchains, `rust`, `deno` and `python-uv`. PMAT does not create `Cargo.toml` or source files; use `cargo new` for those.
 
-[dependencies]
-clap = { version = "4.0", features = ["derive"] }
-anyhow = "1.0"
-tokio = { version = "1.0", features = ["full"] }
+The Makefile needs `project_name`, and the README needs `project_name` and `description`. When one is missing, PMAT names it and exits with 1 (up to 3.75.0 with 0):
+
+```text
+  - makefile: Parameter validation failed: project_name - required parameter(s) missing. Add:
+  -p project_name=<value>  (The name of the Rust project)
 ```
 
-### Parallel Generation
-
-For large projects, use parallel processing:
+## Agents
 
 ```bash
-# Use all CPU cores
-pmat scaffold project rust --templates=cli,lib,api,frontend --parallel 8
-
-# Automatic detection
-pmat scaffold project rust --templates=cli,lib,api,frontend
-# Automatically uses available CPU cores
-```
-
-## Agent Scaffolding
-
-### MCP Agent Types
-
-PMAT can generate sophisticated MCP agents with different architectures:
-
-```bash
-# List available agent templates
+# The four templates
 pmat scaffold list-templates
 ```
 
-**Output:**
-```
-📦 Available Agent Templates:
-
-  • mcp-server - Basic MCP server with tools and prompts
-  • state-machine - Deterministic state machine agent
-  • hybrid - Hybrid agent with deterministic core  
-  • calculator - Example calculator agent
-  • custom - Custom template from path
-
-Total: 5 templates available
+```text
+  • calculator - Deterministic calculator agent with verified operations
+  • hybrid - Hybrid agent with deterministic core and probabilistic wrapper
+  • mcp-server - MCP tool server with async handlers and resource management
+  • state-machine - State machine agent with transitions and invariants
 ```
 
-### Basic MCP Agent
-
-Generate a standard MCP server agent:
+### An MCP Server
 
 ```bash
-# Basic MCP agent
-pmat scaffold agent \
-    --name payment-processor \
-    --template mcp-server \
-    --features logging,monitoring
-
-# With specific output directory
-pmat scaffold agent \
-    --name payment-processor \
-    --template mcp-server \
-    --output ./agents/payment \
-    --force
+pmat scaffold agent --name my_agent --template mcp-server
 ```
 
-**Generated Structure:**
-```
-payment-processor/
+The name may contain letters, digits and underscores. PMAT creates the folder `my_agent`:
+
+```text
+my_agent/
+├── .pmat/
+│   ├── agent.toml
+│   └── quality-gates.toml
 ├── Cargo.toml
+├── README.md
 ├── src/
 │   ├── main.rs
-│   ├── tools/
-│   │   ├── mod.rs
-│   │   ├── validate.rs
-│   │   └── process.rs
-│   ├── prompts/
-│   │   ├── mod.rs
-│   │   └── payment.rs
-│   └── lib.rs
-├── tests/
-│   ├── integration.rs
-│   └── tools/
-├── README.md
-└── .gitignore
+│   ├── agent/
+│   ├── mcp/
+│   └── quality/
+└── tests/
+    ├── deterministic.rs
+    └── integration.rs
 ```
 
-### State Machine Agent
-
-For deterministic behavior, use state machine agents:
+It is an MCP server on standard input and output with one example tool, `analyze`. Your logic goes into `src/agent/core.rs`, more tools go into `src/mcp/tools.rs`, and `src/mcp/server.rs` registers them.
 
 ```bash
-pmat scaffold agent \
-    --name order-processor \
-    --template state-machine \
-    --features logging,persistence,monitoring \
-    --quality extreme
+cd my_agent
+cargo test
+cargo run
 ```
 
-**Key Features:**
-- Deterministic state transitions
-- Formal verification support
-- Property-based testing
-- Comprehensive error handling
-- Event sourcing capabilities
+The project that 3.75.0 created did not compile. Create it again with 3.75.1.
 
-**Generated State Machine:**
-```rust
-#[derive(Debug, Clone, PartialEq)]
-pub enum OrderState {
-    Pending,
-    Validated,
-    Processing,
-    Fulfilled,
-    Failed,
-}
-
-#[derive(Debug, Clone)]
-pub enum OrderEvent {
-    Validate(OrderData),
-    Process,
-    Fulfill,
-    Fail(String),
-}
-
-impl StateMachine for OrderProcessor {
-    type State = OrderState;
-    type Event = OrderEvent;
-    type Error = ProcessingError;
-
-    fn transition(&self, state: &Self::State, event: Self::Event) 
-        -> Result<Self::State, Self::Error> {
-        match (state, event) {
-            (OrderState::Pending, OrderEvent::Validate(_)) => {
-                Ok(OrderState::Validated)
-            }
-            (OrderState::Validated, OrderEvent::Process) => {
-                Ok(OrderState::Processing)
-            }
-            // ... more transitions
-        }
-    }
-}
-```
-
-### Hybrid Agents
-
-Combine deterministic cores with AI capabilities:
+### A State Machine, a Calculator
 
 ```bash
-pmat scaffold agent \
-    --name smart_assistant \
-    --template hybrid \
-    --deterministic-core state-machine \
-    --probabilistic-wrapper llm \
-    --quality extreme \
-    --features monitoring,tracing
+pmat scaffold agent --name my_machine --template state-machine
+pmat scaffold agent --name my_calculator --template calculator
 ```
 
-pmat 3.44.0 rejects a hybrid agent that names only one half: `--deterministic-core`
-without `--probabilistic-wrapper` exits 1 with `Hybrid agents require both
-deterministic core and probabilistic wrapper specifications`. Agent names must be
-alphanumeric with underscores (`smart-assistant` is rejected), and the features
-`logging` and `ai-integration` are not in 3.44.0; unknown features are skipped with a
-warning.
+The state machine comes with states, transitions, invariants and tests for them. The calculator is the smallest example: one `main.rs`.
 
-**Architecture:**
-```
-Smart Assistant (Hybrid Agent)
-├── Deterministic Core (State Machine)
-│   ├── Input validation
-│   ├── State management
-│   ├── Error handling
-│   └── Safety guarantees
-└── AI Wrapper (LLM Integration)
-    ├── Natural language processing
-    ├── Context understanding
-    ├── Response generation
-    └── Learning adaptation
-```
+### A Hybrid Agent
 
-### Agent Features
-
-Customize agents with specific features:
-
-**Available Features:**
-- `logging` - Structured logging with tracing
-- `monitoring` - Metrics and health checks
-- `persistence` - State persistence layer
-- `ai-integration` - LLM integration capabilities
-- `testing` - Property-based test generation
-- `documentation` - Auto-generated docs
+A hybrid agent has a deterministic core and a wrapper for the part that is not deterministic. Both options are required:
 
 ```bash
-# Full-featured agent
-pmat scaffold agent \
-    --name production-agent \
-    --template hybrid \
-    --features logging,monitoring,persistence,testing \
-    --quality extreme
+pmat scaffold agent --name my_hybrid --template hybrid \
+    --deterministic-core rules \
+    --probabilistic-wrapper llm
 ```
+
+The text of the two options is not used yet. The generated files are the same for every value.
+
+### Look First, Then Write
+
+```bash
+pmat scaffold agent --name my_agent --template mcp-server --dry-run
+```
+
+```text
+🔍 Dry run mode - would generate the following:
+  Agent: my_agent
+  Template: MCPToolServer
+  Quality: Strict
+  Output: my_agent
+```
+
+PMAT does not write into a folder that exists. `--output` names another folder. `--force` writes into the existing one, and since 3.75.1 every file it replaces is kept as `<file>.pmat-backup`.
 
 ### Quality Levels
 
-Set quality standards for generated code:
+`--quality` takes `standard`, `strict` (the default) or `extreme`. For the `mcp-server` template it chooses the limits in `.pmat/quality-gates.toml`:
+
+| Level | Cyclomatic complexity | Cognitive complexity | Line coverage |
+|---|---|---|---|
+| `standard` | 20 | 15 | 70% |
+| `strict` | 15 | 10 | 80% |
+| `extreme` | 10 | 7 | 90% |
+
+PMAT writes these limits, it does not check them by itself.
+
+## WebAssembly
 
 ```bash
-# Quality levels: standard, strict, extreme
-pmat scaffold agent \
-    --name critical-system \
-    --template state-machine \
-    --quality extreme
+pmat scaffold wasm --name my_wasm
 ```
 
-**Quality Level Comparison:**
-
-| Aspect | Standard | Strict | Extreme |
-|--------|----------|---------|---------|
-| Error Handling | Basic | Comprehensive | Exhaustive |
-| Testing | Unit tests | Property-based | Formal verification |
-| Documentation | Minimal | Detailed | Complete |
-| Performance | Good | Optimized | Maximum |
-| Safety | Safe | Paranoid | Provably correct |
-
-### Dry Run Mode
-
-Preview generated code without creating files:
+This creates a Rust library with a Makefile in `my_wasm/`, and a git repository with a pre-commit hook. `make test` works at once. To build the module you need the compiler target and the `wasm-bindgen` tool:
 
 ```bash
-pmat scaffold agent \
-    --name preview_agent \
-    --template mcp-server \
-    --features monitoring,tracing \
-    --dry-run
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli
+make wasm-full
 ```
 
-**Output (pmat 3.44.0):**
-```
-🔍 Dry run mode - would generate the following:
-  Agent: preview_agent
-  Template: MCPToolServer
-  Quality: Strict
-  Features: 2 enabled
-  Output: preview_agent
-```
-
-## Interactive Mode
-
-### Guided Agent Creation
-
-Use interactive mode for step-by-step guidance:
+## Sub-Agents for Claude Code
 
 ```bash
-pmat scaffold agent --interactive
+pmat scaffold create-subagent complexity-analyst
 ```
 
-**Interactive Flow:**
-```
-🎯 Interactive Agent Scaffolding
+This writes a definition to `.claude/subagents`. Since 3.75.1, PMAT does not replace a definition that you have changed.
 
-? Agent name: payment-processor
-? Template type: 
-  ❯ mcp-server
-    state-machine  
-    hybrid
-    calculator
-    custom
+## What PMAT Refuses
 
-? Features (multi-select):
-  ✅ logging
-  ✅ monitoring
-  ❯ persistence
-    ai-integration
-    testing
+Since 3.75.1 these exit with 2 and create nothing. Earlier versions ignored most of them, or said that everything was fine:
 
-? Quality level:
-    standard
-  ❯ strict
-    extreme
-
-? Output directory: ./payment-processor
-
-Preview:
-- Template: mcp-server
-- Features: logging, monitoring, persistence
-- Quality: strict
-- Files: 12 files, 1,456 lines
-
-? Continue? (Y/n) y
-
-✅ Agent 'payment-processor' generated successfully!
-```
-
-### Custom Templates
-
-Use your own templates:
-
-```bash
-# From local path
-pmat scaffold agent \
-    --name custom-agent \
-    --template custom:/path/to/template
-
-# From URL (future feature)
-pmat scaffold agent \
-    --name custom-agent \
-    --template custom:https://github.com/user/agent-template
-```
-
-## Template Validation
-
-### Validate Existing Templates
-
-Ensure template quality before using:
-
-```bash
-# Validate a template file
-pmat scaffold validate-template path/to/template.json
-
-# Validate all templates in directory
-pmat scaffold validate-template templates/
-```
-
-**Validation Output:**
-```
-✅ Template Validation Report
-
-Template: advanced-mcp-server
-Format: Valid JSON
-Schema: Compliant with v2.0 spec
-
-Structure Checks:
-  ✅ Required fields present
-  ✅ File templates valid
-  ✅ Dependencies resolvable
-  ✅ Feature compatibility
-
-Quality Checks:
-  ✅ Code patterns follow best practices
-  ✅ Error handling comprehensive
-  ✅ Tests included
-  ✅ Documentation complete
-
-Warnings: 0
-Errors: 0
-
-Rating: A+ (Production Ready)
-```
-
-## Advanced Scaffolding
-
-### Multi-Agent Systems
-
-Generate multiple coordinated agents:
-
-```bash
-# Generate coordinator
-pmat scaffold agent \
-    --name system-coordinator \
-    --template state-machine \
-    --features coordination,monitoring
-
-# Generate worker agents
-pmat scaffold agent \
-    --name data-processor \
-    --template mcp-server \
-    --features processing,persistence
-
-pmat scaffold agent \
-    --name notification-sender \
-    --template mcp-server \
-    --features messaging,logging
-```
-
-### Configuration-Driven Scaffolding
-
-Use configuration files for complex setups:
-
-```yaml
-# scaffold-config.yaml
-project:
-  name: "enterprise-system"
-  toolchain: "rust"
-  
-agents:
-  - name: "api-gateway"
-    template: "hybrid"
-    features: ["logging", "monitoring", "rate-limiting"]
-    quality: "extreme"
-    
-  - name: "data-processor" 
-    template: "state-machine"
-    features: ["persistence", "monitoring"]
-    quality: "strict"
-    
-templates:
-  - "makefile"
-  - "readme"
-  - "docker"
-  - "ci-cd"
-```
-
-```bash
-pmat scaffold --config scaffold-config.yaml
-```
-
-## Integration with Development Workflow
-
-### Git Integration
-
-Scaffolded projects include proper Git setup:
-
-```bash
-# Projects include .gitignore
-pmat scaffold project rust --templates=gitignore
-
-# Automatic git initialization
-pmat scaffold project rust --git-init
-
-# Initial commit
-pmat scaffold project rust --git-init --initial-commit
-```
-
-### CI/CD Integration
-
-Generated projects include workflow files:
-
-```bash
-# Include GitHub Actions
-pmat scaffold project rust --templates=github-actions
-
-# Include GitLab CI
-pmat scaffold project rust --templates=gitlab-ci
-
-# Include Jenkins pipeline
-pmat scaffold project rust --templates=jenkins
-```
-
-**Generated GitHub Actions:**
-```yaml
-name: CI/CD Pipeline
-
-on: [push, pull_request]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - name: Setup Rust
-        uses: actions-rs/toolchain@v1
-        with:
-          toolchain: stable
-      - name: Run tests
-        run: cargo test
-      - name: Check formatting
-        run: cargo fmt -- --check
-      - name: Run clippy
-        run: cargo clippy -- -D warnings
-```
-
-### IDE Configuration
-
-Include IDE-specific configurations:
-
-```bash
-# VS Code configuration
-pmat scaffold project rust --templates=vscode
-
-# IntelliJ/CLion configuration  
-pmat scaffold project rust --templates=intellij
-```
-
-## Best Practices
-
-### Project Structure
-
-1. **Consistent Layout**: Use standard directory structures
-2. **Clear Separation**: Separate concerns (lib vs binary, tests vs src)
-3. **Documentation**: Always include README and inline docs
-4. **Testing**: Include test framework and example tests
-
-### Agent Development
-
-1. **Start Simple**: Begin with basic MCP server template
-2. **Add Features Gradually**: Enable features as needed
-3. **Test Early**: Use property-based testing for reliability
-4. **Monitor Always**: Include logging and monitoring from start
-
-### Template Management
-
-1. **Validate Templates**: Always validate before using
-2. **Version Control**: Keep templates in version control
-3. **Test Generation**: Test generated code regularly
-4. **Document Changes**: Track template modifications
-
-## Troubleshooting
-
-### Common Issues
-
-#### Permission Errors
-```bash
-# Fix permissions
-pmat scaffold agent --name test --template mcp-server --force
-
-# Use different output directory
-pmat scaffold agent --name test --template mcp-server --output ~/agents/test
-```
-
-#### Template Not Found
-```bash
-# List available templates
-pmat scaffold list-templates
-
-# Update template registry
-pmat scaffold --update-templates
-
-# Use absolute path for custom templates
-pmat scaffold agent --template custom:/absolute/path/to/template
-```
-
-#### Generation Failures
-```bash
-# Use dry-run to debug
-pmat scaffold agent --name debug --template mcp-server --dry-run
-
-# Check template validation
-pmat scaffold validate-template path/to/template
-
-# Enable verbose output
-pmat --verbose scaffold agent --name debug --template mcp-server
-```
-
-## Configuration
-
-### Global Configuration
-
-```toml
-# ~/.pmat/scaffold.toml
-
-[defaults]
-quality_level = "strict"
-author = "Your Name"
-email = "your.email@domain.com"
-
-[templates]
-registry_path = "~/.pmat/templates"
-auto_update = true
-custom_paths = [
-    "~/my-templates",
-    "/company/shared-templates"
-]
-
-[generation]
-parallel_jobs = 8
-backup_existing = true
-format_generated = true
-```
-
-### Project Configuration
-
-```toml
-# .pmat/scaffold.toml (in project root)
-
-[project]
-name = "my-project"
-toolchain = "rust"
-default_templates = ["makefile", "readme", "gitignore"]
-
-[agents]
-default_features = ["logging", "monitoring"]
-default_quality = "strict"
-output_directory = "./agents"
-```
-
-## Summary
-
-The `pmat scaffold` command transforms development workflow by automating:
-
-- **Project Setup**: Complete project structures with best practices
-- **Agent Generation**: Sophisticated MCP agents with various architectures
-- **Template Management**: Validation and customization of generation templates
-- **Quality Assurance**: Built-in quality levels and testing frameworks
-- **Integration**: Seamless CI/CD and IDE configuration
-
-Use scaffolding to:
-1. **Accelerate Development**: Skip repetitive setup tasks
-2. **Ensure Consistency**: Standardize project structures
-3. **Improve Quality**: Include testing and monitoring from start
-4. **Enable Innovation**: Focus on business logic, not boilerplate
+- `scaffold agent` with `--features`, `--interactive`, a template of your own, or a template name that does not exist
+- `scaffold agent` with `--quality` for another template than `mcp-server`
+- `scaffold wasm` with `--features`, or with another framework than `wasm-labs`
+- `scaffold validate-template`, which called every existing file valid
 
 ## Next Steps
 

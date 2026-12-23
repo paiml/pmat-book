@@ -157,15 +157,14 @@ pmat comply check
 
 ### Disabling Cache
 
-To run full analysis regardless of cache:
+`pmat hooks run` uses the cache only with `--cache`. To run the full analysis,
+leave the option out, or clear the cache first:
 
 ```bash
-# Disable cache for single run
-pmat hooks run --no-cache
-
-# Or clear cache first
-pmat hooks cache clear
 pmat hooks run
+
+pmat hooks cache clear
+pmat hooks run --cache
 ```
 
 ## Quick Start
@@ -181,6 +180,20 @@ pmat hooks init
 
 # That's it! Hooks are now active
 ```
+
+### What Changed in v3.75.1
+
+An installed hook changes only when you install it again. After the update, run
+`pmat hooks install` in each repository. Then:
+
+- The hook says `not measured` when PMAT could not run a check. Older hooks
+  printed ✅ in that case. With `strict = true` under `[hooks]` in `pmat.toml`
+  the hook refuses such a commit.
+- `pmat hooks run --all-files` checks all files that git tracks, not only the
+  staged ones.
+- `pmat hooks install` never replaces a hook that is not from PMAT. With
+  `--force` it does, and keeps the old one as `pre-commit.pmat-backup`. A PMAT
+  hook that you have edited is kept in the same way.
 
 ## Comprehensive Setup Guide
 
@@ -207,15 +220,15 @@ Create `.git/hooks/pre-commit`:
 
 echo "🔍 Running PMAT quality checks..."
 
-# Run quality gate with strict mode
-pmat quality-gate --strict || {
+# The quality gate exits with 1 when it finds a violation
+pmat quality-gate || {
     echo "❌ Quality gate failed!"
     echo "Run 'pmat analyze comprehensive --format detailed' for more information"
     exit 1
 }
 
 # Check for complexity issues
-pmat analyze complexity --project-path . --max-complexity 10 || {
+pmat analyze complexity --path . --max-cyclomatic 10 --fail-on-violation || {
     echo "❌ Complexity threshold exceeded!"
     exit 1
 }
@@ -256,17 +269,16 @@ repos:
     hooks:
       - id: pmat-quality-gate
         name: PMAT Quality Gate
-        entry: pmat quality-gate --strict
+        entry: pmat quality-gate
         language: system
         pass_filenames: false
         always_run: true
         
       - id: pmat-complexity
         name: PMAT Complexity Analysis
-        entry: pmat analyze complexity --project-path .
+        entry: pmat analyze complexity --path . --fail-on-violation
         language: system
-        types: [python]
-        files: \.py$
+        pass_filenames: false
         
       - id: pmat-dead-code
         name: PMAT Dead Code Detection
@@ -276,7 +288,7 @@ repos:
         
       - id: pmat-satd
         name: PMAT Technical Debt Check
-        entry: pmat analyze satd --path . --max-items 5
+        entry: pmat analyze satd --path . --fail-on-violation
         language: system
         pass_filenames: false
 ```
@@ -562,7 +574,8 @@ jobs:
           
       - name: Quality gate enforcement
         run: |
-          pmat quality-gate --strict --min-grade B+
+          pmat quality-gate
+          pmat tdg . --min-grade B+
           
       - name: Generate quality report
         if: always()
@@ -617,7 +630,8 @@ pmat-quality:
     
   script:
     - pmat hooks run --all-files
-    - pmat quality-gate --strict --min-grade B+
+    - pmat quality-gate
+    - pmat tdg . --min-grade B+
     
   artifacts:
     reports:
@@ -672,7 +686,7 @@ git commit --no-verify -m "Emergency fix: bypass hooks"
 
 # But immediately follow up with:
 pmat analyze comprehensive --format detailed
-pmat quality-gate --fix  # Auto-fix what's possible
+pmat quality-gate
 ```
 
 ## Best Practices

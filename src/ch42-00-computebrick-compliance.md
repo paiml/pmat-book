@@ -17,7 +17,7 @@ ComputeBrick compliance integrates Toyota Production System (TPS) principles wit
 # Check ComputeBrick compliance
 pmat comply check
 
-# Install enforcement hooks (pre-commit + pre-push)
+# Install enforcement hooks (pre-commit, pre-push and commit-msg)
 pmat comply enforce -y
 
 # Generate compliance report

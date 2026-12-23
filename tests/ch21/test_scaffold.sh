@@ -107,17 +107,14 @@ tools:
         required: true
 EOF
 
-if pmat scaffold validate-template test-agent.yaml 2>/dev/null
-then
-    test_pass "Agent template validation works"
+# There is no format for template files. 3.75.1 says so and exits 2; before, every file was "valid".
+VALIDATE_OUTPUT=$(pmat scaffold validate-template test-agent.yaml 2>&1) && VALIDATE_RC=0 || VALIDATE_RC=$?
+if [ "$VALIDATE_RC" -eq 2 ] && echo "$VALIDATE_OUTPUT" | grep -q "there is no format for template files yet"; then
+    test_pass "validate-template refuses (chapter 21 documents this)"
+elif [ "$VALIDATE_RC" -eq 0 ] && echo "$VALIDATE_OUTPUT" | grep -q "Template is valid"; then
+    test_skip "validate-template calls every file valid before 3.75.1"
 else
-    VALIDATE_OUTPUT=$(pmat scaffold validate-template test-agent.yaml 2>&1) || VALIDATE_OUTPUT=""
-    if echo "$VALIDATE_OUTPUT" | grep -q "valid\|template\|agent"
-    then
-        test_pass "Template validation available"
-    else
-        pmat_fail "Validation system exists"
-    fi
+    pmat_fail "validate-template: exit code $VALIDATE_RC"
 fi
 
 echo "=== Test 5: Scaffold with Custom Configuration ==="
@@ -149,11 +146,11 @@ fi
 echo "=== Test 6: Interactive Scaffolding ==="
 # Test with pre-provided answers
 # 3.44.0: 'scaffold project' has no --interactive (chapter 21 says so), and
-# 'scaffold agent -i' reports that interactive mode is unavailable. Assert both.
+# 'scaffold agent -i' says that there is no interactive mode (3.75.1 exits 2). Assert both.
 INTERACTIVE_OUTPUT=$(pmat scaffold project rust --interactive -p project_name=interactive-project 2>&1) && INTERACTIVE_RC=0 || INTERACTIVE_RC=$?
 AGENT_I_OUTPUT=$(pmat scaffold agent -i -n interactive_agent -t calculator -o interactive-agent 2>&1) && AGENT_I_RC=0 || AGENT_I_RC=$?
 if [ "$INTERACTIVE_RC" -ne 0 ] && echo "$INTERACTIVE_OUTPUT" | grep -q "unexpected argument '--interactive'" \
-    && [ "$AGENT_I_RC" -ne 0 ] && echo "$AGENT_I_OUTPUT" | grep -q "Interactive mode is not available" \
+    && [ "$AGENT_I_RC" -ne 0 ] && echo "$AGENT_I_OUTPUT" | grep -qE "Interactive mode is not available|--interactive. is not implemented" \
     && [ ! -e interactive-project ] && [ ! -e interactive-agent ]; then
     test_pass "Interactive scaffolding is absent in 3.44.0 (chapter 21 documents this)"
 else

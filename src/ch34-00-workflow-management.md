@@ -117,61 +117,70 @@ pmat work continue my-feature
 
 ### `pmat work complete`
 
-Mark work as complete with Popperian Falsification quality enforcement.
+Mark work as complete, if its quality gates and the claims of its contract hold.
 
 ```bash
-# Complete work (runs quality gates + falsification by default)
+# Complete work (quality gates, then the claims)
 pmat work complete GH-75
 
-# Skip quality gates (falsification still runs - cannot be skipped)
+# Skip the quality gates (the claims are still tested, that cannot be skipped)
 pmat work complete GH-75 --skip-quality
 
 # Override specific claims with accountability
 pmat work complete GH-75 --override-claims coverage,complexity --ticket DEBT-001
 ```
 
-**Example Output (Passing):**
-```
-✅ Completing work on: GH-75
-
-🔍 Running quality gates...
-✅ All quality gates passed
-
-📜 Loading Work Contract...
-   Baseline: a1b2c3d4 (TDG: 78.5, Coverage: 87.2%)
-
-Running Popperian Falsification (17 claims to validate)
-
-[1/17] All baseline files still exist
-      Result: PASSED
-
-[2/17] The falsifier is active and detecting (Meta-Check)
-      Result: PASSED
-
-... (all 17 claims) ...
-
-✅ FALSIFICATION RESULT: PASSED (17/17 claims validated)
-   📋 Receipt: ./.pmat-work/GH-75/falsification/receipt-2026-02-14T10-30-00Z.json
-
-✅ Marked as complete: Unified GitHub/YAML workflow
-✅ Updated roadmap: ./docs/roadmaps/roadmap.yaml
-```
+The quality gates run clippy and the tests of the modules that changed since
+`pmat work start`. Each step may take 120 seconds. Set
+`PMAT_WORK_GATE_TIMEOUT_SECS` for another limit, 0 for none.
 
 **Example Output (Blocked):**
 ```
-❌ FALSIFICATION RESULT: BLOCKED (2 failure(s), 0 warning(s))
+✓ Completing work on: faster-parser
 
-Failures (must fix):
-  - [5] Total coverage >= 95%: Coverage dropped from 87.2% to 84.1%
-  - [7] No function exceeds complexity 20: 3 functions exceed threshold
+🔍 Running quality gates...
+   Running tests...
+      ⏭ No Rust files changed since dd7eb0652f24, so no tests were run
+   Running clippy...
+      ✓ No clippy warnings
+✅ All quality gates passed
 
-Fix issues and retry: pmat work complete GH-75
+📜 Loading Work Contract...
+   Baseline: dd7eb065 (TDG: 97.3, Coverage: 66.7%)
 
-Or override with accountability (Popperian Protocol):
-  1. Create debt ticket: pmat comply upgrade --target popperian
-  2. pmat work complete GH-75 --override-claims coverage,complexity --ticket DEBT-001
-   📋 Receipt: ./.pmat-work/GH-75/falsification/receipt-2026-02-14T10-30-00Z.json
+Running Popperian Falsification (20 claims to validate)
+
+[1/20] All baseline files still exist
+      Falsification: Searching for missing files... All 6 files present
+      Result: PASSED
+
+[8/20] Spec & Roadmap Quality
+      Falsification: Checking spec quality... No spec file at ./docs/specifications/faster-parser-spec.md
+      Result: NOT MEASURED (blocks completion)
+
+... (all 20 claims) ...
+
+❌ FALSIFICATION RESULT: BLOCKED (3 failure(s), 1 not measured, 0 warning(s))
+
+Must be fixed or measured:
+  - [8] Spec & Roadmap Quality: No spec file at ./docs/specifications/faster-parser-spec.md
+  - [9] All changes pushed: branch has no upstream (nothing pushed), 1 uncommitted file(s): docs/roadmaps/roadmap.yaml
+  - [14] All files have >= 95% coverage: 1 file(s) below 95.0% threshold: src/lib.rs: 66.7%
+
+Fix issues and retry: pmat work complete faster-parser
 ```
+
+The number of claims depends on the profile of the contract, see
+[Chapter 59](ch59-00-design-by-contract.md).
+
+**A claim that nobody could measure blocks, too.** For example, the coverage
+claims need a coverage report. The message says how to get one. This is the
+documented default, `block_on_unmeasured`, which had no effect up to 3.75.0. To
+let such claims through, set `"block_on_unmeasured": false` under `thresholds` in
+`.pmat-work/<ticket>/contract.json`.
+
+Up to 3.75.0, `work complete` also never ran a test: it looked for changed files
+only under `server/src/`, and then said that all quality gates had passed.
 
 **Example Output (Freshness Skip):**
 
@@ -1472,15 +1481,8 @@ pmat perfection-score --target 180
 
 ### Integration with Work Commands
 
-The Perfection Score integrates with the workflow system:
-
-```bash
-# Complete work only if perfection score meets threshold
-pmat work complete feature-123 --min-perfection 160
-
-# Enforce minimum perfection score via git hooks
-pmat comply enforce --min-perfection 140
-```
+`pmat work complete` and the git hooks do not look at the Perfection Score. To
+require one, compare it yourself, as the CI example below does.
 
 ### Fast vs Full Mode
 
@@ -1529,7 +1531,7 @@ pmat spec comply docs/specifications/my-spec.md
 pmat spec create "My Feature" --issue "#123" --epic "PMAT-001"
 
 # List all specifications with scores
-pmat spec list docs/specifications/ --failing-only
+pmat spec list --path docs/specifications --failing-only
 ```
 
 ### Spec Score Requirements (95-point minimum)

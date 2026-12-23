@@ -1,4 +1,4 @@
-116
+71
 # Parse failures under `bash scripts/verify-documented-flags.sh` (the default,
 # hermetic, --help-probing mode). Down-only.
 #

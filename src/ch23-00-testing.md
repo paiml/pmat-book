@@ -124,9 +124,11 @@ pmat test regression
 Regression tests passed!
 ```
 
-Exit 0. This is the suite most likely to be useful in CI: it does not compare
-against an absolute target, only against pmat's own variance across
-`--iterations` runs, so it is portable across machines.
+Exit 0. It does not compare against an absolute target, only the runs with each
+other, so it is portable across machines. It fails with exit code 1 when the
+slowest run took more than twice as long as the fastest one, which also happens
+on a busy machine. Up to 3.75.0 it crashed in that case. Since 3.75.1 it needs
+at least two runs, so `--iterations 1` is an error.
 
 ```bash
 pmat test integration
@@ -137,12 +139,13 @@ Starting Performance Testing Suite (SPECIFICATION.md Section 30)
 Suite: Integration, Iterations: 3, Timeout: 300s
 Running integration test suite...
 This validates component interactions and system behavior
-No separate integration test file found
-Integration tests are embedded in unit tests
+Error: there is no tests/integration.rs here, so no integration test was run
 ```
 
-Exit 0. Note that it passes by reporting that it found nothing to run. Do not
-read a green `integration` as evidence that integration tests executed.
+Exit 5. This suite runs `cargo test --package pmat --test integration`: it is
+made for the source code of PMAT, and needs the file `tests/integration.rs`
+there. Up to 3.75.0 it exited with 0 when there was none, so a green
+`integration` did not mean that a test had run.
 
 ```bash
 pmat test property
@@ -190,23 +193,23 @@ pmat test regression --iterations 10
 | `--from-stdin` | Parse cargo test output from stdin instead of running cargo test |
 | `--dry-run` | Show what would be recorded without writing files |
 
-`-o` writes **plain text**, not JSON, whatever you name the file:
+`-o` writes **plain text**, not JSON, whatever you name the file. It also writes the file when the suite fails:
 
 ```bash
-pmat test integration -o results.json
+pmat test regression -o results.txt
 ```
 
 ```
-Results written to: results.json
+Results written to: results.txt
 ```
 
 ```
 Performance Test Results
 ======================
-Suite: Integration
-Execution time: 18.528µs
+Suite: Regression
+Execution time: 1.372605504s
 Iterations: 3
-Status: PASSED
+Status: FAILED
 ```
 
 ## Recording Your Project's Test Results
@@ -307,8 +310,8 @@ Correct — it benchmarks pmat. Use `cargo test` for your project, and
 
 ### `integration` passed but ran nothing
 
-It prints `No separate integration test file found` and exits 0. A green result
-here is not evidence that anything executed.
+That is PMAT 3.75.0 or older. It printed `No separate integration test file found`
+and exited 0. Newer versions exit 5 when there is no integration test to run.
 
 ## Summary
 
