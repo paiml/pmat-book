@@ -32,7 +32,11 @@ fi
 
 VERSION=$(pmat --version | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
 echo "=== Chapter 4.2 (TDG enforcement) with pmat $VERSION ==="
-since_3_75_1() { [ "$(printf '%s\n' 3.75.1 "$VERSION" | sort -V | head -n 1)" = 3.75.1 ]; }
+since_3_75_1() {
+    local major minor patch
+    IFS=. read -r major minor patch <<< "$VERSION"
+    [ $((major * 1000000 + minor * 1000 + patch)) -ge 3075001 ]
+}
 
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
 export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com

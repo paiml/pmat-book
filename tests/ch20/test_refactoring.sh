@@ -32,7 +32,11 @@ fi
 
 VERSION=$(pmat --version | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
 echo "=== Chapter 20 with pmat $VERSION ==="
-since_3_75_1() { [ "$(printf '%s\n' 3.75.1 "$VERSION" | sort -V | head -n 1)" = 3.75.1 ]; }
+since_3_75_1() {
+    local major minor patch
+    IFS=. read -r major minor patch <<< "$VERSION"
+    [ $((major * 1000000 + minor * 1000 + patch)) -ge 3075001 ]
+}
 
 TEST_DIR=$(mktemp -d)
 trap 'rm -rf "$TEST_DIR"' EXIT

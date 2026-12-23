@@ -324,10 +324,11 @@ if [ "$MOCK_MODE" = false ]; then
     if $PMAT_BIN quality-gate --project-path . --checks=complexity --max-complexity-p99=1 --format=human --report-only > thresholds.txt 2>&1; then
         # Before 3.75.1 pmat accepted --max-complexity-p99 and ignored it.
         version=$($PMAT_BIN --version | awk '{print $2}')
-        oldest=$(printf '3.75.1\n%s\n' "$version" | sort -V | head -n 1)
+        IFS=. read -r major minor patch <<< "$version"
+        number=$((major * 1000000 + minor * 1000 + patch))
         if grep -q "maximum allowed complexity of 1 " thresholds.txt; then
             test_pass "--max-complexity-p99 sets the limit (pmat $version)"
-        elif [ "$oldest" != "3.75.1" ]; then
+        elif [ "$number" -lt 3075001 ]; then
             test_pass "--max-complexity-p99 is accepted and ignored, as before 3.75.1 (pmat $version)"
         else
             test_fail "--max-complexity-p99=1 found nothing (pmat $version)"
