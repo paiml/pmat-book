@@ -77,7 +77,7 @@ check "--fail-on-regression exits 1" 1 "Quality regression detected" \
 check "both limits can be raised" 0 "No quality regressions detected" \
     pmat tdg check-regression --baseline "$BASELINE" --path . --max-score-drop 90 --allow-grade-drop \
     --fail-on-regression
-check "a missing baseline is an error" 1 "No such file or directory" \
+check "a missing baseline is an error" 1 "os error 2" \
     pmat tdg check-regression --baseline nope.json --path . --fail-on-regression
 
 echo "--- Ask for a minimum grade"
