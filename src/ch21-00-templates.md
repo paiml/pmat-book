@@ -382,27 +382,27 @@ Error: Agent name must be alphanumeric with underscores only
 Exit code 1. A hyphen is rejected because the name becomes a crate and module
 name. Use `code_analyzer`.
 
-Other options: `-l` / `--quality` (`standard`, `strict` (default), `extreme`),
-`-f` / `--features` (comma-separated), `--force` to overwrite an existing
-directory, and `--deterministic-core <SPEC>` for hybrid agents.
+Other options: `-l` / `--quality` (`standard`, `strict` (default), `extreme`)
+sets the limits in the quality gates file of the template `mcp-server`.
+`--force` writes into an existing directory; since 3.75.1 every file it
+replaces is kept as `<file>.pmat-backup`. The template `hybrid` needs
+`--deterministic-core <SPEC>` and `--probabilistic-wrapper <SPEC>`.
 
-`-i` / `--interactive` is not available in pmat 3.44.0. It exits 1 with
-`Error: Interactive mode is not available. Use explicit arguments instead`,
-so pass `-n` and `-t` explicitly.
+`-f` / `--features` never changed the generated files. Since 3.75.1 it exits 2
+and says so. `-i` / `--interactive` is not available either and exits 2 (up to
+3.75.0 with 1), so pass `-n` and `-t` explicitly.
 
 ### Validating an agent template
 
-```bash
-pmat scaffold validate-template nope.yaml
-```
+There is no format for template files yet, so `pmat scaffold validate-template`
+has nothing to check. Up to 3.75.0 it called every existing file a valid
+template. Since 3.75.1 it exits 2:
 
 ```
-🔍 Validating template: nope.yaml
-❌ Template validation failed:
-   Template not found: nope.yaml
+Error: README.md was not checked: there is no format for template files yet
+`pmat scaffold validate-template` is not implemented;
+`pmat scaffold list-templates` shows the built-in templates
 ```
-
-The path argument is a template *file*, not a template name.
 
 ## Claude Code Sub-Agents
 
@@ -437,8 +437,14 @@ The related subcommands are `create-subagent`, `create-all-subagents`,
 pmat scaffold wasm -n my_wasm_project
 ```
 
-Options: `-w` / `--framework` (`wasm-labs` (default), `pure-wasm`), `-f` /
-`--features`, `-l` / `--quality`, `-o` / `--output`, `--force`.
+Options: `-o` / `--output` (the directory in which the project is created) and
+`--force` (write into an existing directory). Both work since 3.75.1: older
+versions always used the current directory and stopped at an existing one.
+
+Every WASM project gets the same files. Older versions accepted
+`--framework pure-wasm`, `--features` and every `--quality`, and ignored them.
+Since 3.75.1 these exit 2; only the defaults `wasm-labs` and `strict` are left. A
+framework that PMAT does not know exits 1, as before.
 
 ## Checking What You Generated
 
@@ -487,8 +493,8 @@ Use `--report-only` (alias `--no-fail`) for the report-and-exit-0 behaviour.
 | `pmat generate <CATEGORY> <TEMPLATE>` | e.g. `makefile rust/cli` | `-p k=v` (repeat), `-o`, `--create-dirs` |
 | `pmat validate <URI>` | e.g. `template://makefile/rust/cli` | `-p k=v` |
 | `pmat scaffold project <TOOLCHAIN>` | `rust`\|`deno`\|`python-uv` | `-t` (repeat), `-p k=v`, `--parallel` |
-| `pmat scaffold agent` | — | `-n`, `-t`, `-o`, `-l`, `-f`, `--force`, `--dry-run`, `-i` |
-| `pmat scaffold wasm` | — | `-n`, `-w`, `-o`, `-l`, `-f`, `--force` |
+| `pmat scaffold agent` | — | `-n`, `-t`, `-o`, `-l`, `--force`, `--dry-run` |
+| `pmat scaffold wasm` | — | `-n`, `-o`, `--force` |
 | `pmat scaffold list-templates` | — | — |
 | `pmat scaffold validate-template <PATH>` | template file | — |
 | `pmat scaffold list-subagents` | — | — |

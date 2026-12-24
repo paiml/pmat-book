@@ -10,15 +10,24 @@ The `pmat kaizen` command implements Toyota Way Kaizen (改善) — autonomous, 
 # Scan only — show what can be improved (no changes)
 pmat kaizen --dry-run
 
-# Apply safe auto-fixes
+# Fix what can be fixed safely, and leave the changes for you to look at
+pmat kaizen --no-commit --no-issues
+
+# Fix, commit, and open a GitHub issue for each finding that is left
 pmat kaizen
 
-# Apply fixes and commit
-pmat kaizen --commit
-
-# Full pipeline: fix, commit, push
-pmat kaizen --commit --push
+# The same, and push the current branch
+pmat kaizen --push
 ```
+
+**Without options, `pmat kaizen` commits its fixes and opens issues.** Start with
+`--dry-run`.
+
+A fix that does not compile is undone. Since 3.75.1, kaizen undoes and commits
+only its own changes. Up to 3.75.0 it ran `git checkout .` when a fix did not
+compile and `git add -A` before its commit: changes of yours that were not
+committed yet were deleted, or ended up in its commit. With those versions,
+commit or stash your own work first.
 
 ## Quality Dimensions
 
@@ -60,7 +69,7 @@ For complex fixes that require AI reasoning, kaizen can spawn sub-agents:
 # Enable AI sub-agents for complex fixes
 pmat kaizen --agent
 
-# Limit concurrent agents
+# Start at most two agents, one after another (default: 3)
 pmat kaizen --agent --max-agents 2
 ```
 
@@ -101,7 +110,7 @@ In cross-stack mode, kaizen processes each crate independently:
 - **Scanning**: clippy, fmt, comply, defects, GitHub issues per-crate
 - **Fixing**: `clippy --fix` and `cargo fmt` with `cargo check` verification
 - **Committing**: separate commit per-crate with crate name in message
-- **Pushing**: detects each crate's default branch (supports both `main` and `master`)
+- **Pushing**: the current branch of each crate, and only when kaizen committed something there
 
 ### Grouped Report Output
 
@@ -123,14 +132,25 @@ Crates scanned: pmat, trueno, aprender
 ## CI/CD Integration
 
 ```bash
-# CI pipeline: scan and fail on issues
+# CI pipeline: scan and fail on findings
 pmat kaizen --dry-run --format json -o report.json
-jq -e '.issues | length == 0' report.json || exit 1
+jq -e '.remaining_count == 0' report.json || exit 1
 
 # Cross-stack CI pipeline
 pmat kaizen --cross-stack --dry-run -f json -o report.json
 jq -e '.remaining_count == 0' report.json || exit 1
 ```
+
+The report has the keys `findings`, `auto_fixed_count`, `agent_fixed_count`,
+`remaining_count`, `issues_created`, `commit_hash` and `pushed`. Earlier editions
+of this chapter tested `.issues`, which does not exist, so that check passed
+whatever kaizen had found.
+
+## What Changed in v3.75.1
+
+- Kaizen undoes and commits only its own changes, see [Basic Usage](#basic-usage)
+- It pushes only the current branch, and never without a commit of its own
+- It fails when the project does not compile, when `--push` does not succeed, and when `--cross-stack` cannot scan a crate
 
 ## What Changed in v3.5.1
 

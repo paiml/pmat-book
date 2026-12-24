@@ -321,14 +321,17 @@ echo ""
 echo "Test 4: Quality gate with custom thresholds"
 
 if [ "$MOCK_MODE" = false ]; then
-    if $PMAT_BIN quality-gate --project-path . --max-complexity-p99=30 --max-dead-code=20.0 --format=human --report-only > thresholds.txt 2>&1; then
-        # pmat 3.44.0 accepts --max-complexity-p99 but does not apply it: the report
-        # states the built-in defaults. Assert that real behaviour, so this check
-        # fails when pmat starts enforcing the flag and the book must change.
-        if grep -q "from built-in defaults" thresholds.txt; then
-            test_pass "Quality gate accepted threshold flags; report shows built-in complexity defaults (flag not applied in 3.44.0)"
+    if $PMAT_BIN quality-gate --project-path . --checks=complexity --max-complexity-p99=1 --format=human --report-only > thresholds.txt 2>&1; then
+        # Before 3.75.1 pmat accepted --max-complexity-p99 and ignored it.
+        version=$($PMAT_BIN --version | awk '{print $2}')
+        IFS=. read -r major minor patch <<< "$version"
+        number=$((major * 1000000 + minor * 1000 + patch))
+        if grep -q "maximum allowed complexity of 1 " thresholds.txt; then
+            test_pass "--max-complexity-p99 sets the limit (pmat $version)"
+        elif [ "$number" -lt 3075001 ]; then
+            test_pass "--max-complexity-p99 is accepted and ignored, as before 3.75.1 (pmat $version)"
         else
-            test_fail "Quality gate threshold report changed: built-in defaults line missing, re-check --max-complexity-p99 behaviour"
+            test_fail "--max-complexity-p99=1 found nothing (pmat $version)"
         fi
     else
         test_fail "Quality gate exited non-zero (thresholds)"

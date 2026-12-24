@@ -48,7 +48,7 @@
 - [Chapter 17: WebAssembly Analysis and Security](ch17-00-wasm-analysis.md)
 - [Chapter 18: MCP HTTP Server and Roadmap Management](ch18-00-api.md)
 - [Chapter 19: Agent Management and Continuous Monitoring](ch19-00-agent.md)
-- [Chapter 20: AI-Powered Code Refactoring](ch20-00-refactor.md)
+- [Chapter 20: Refactoring with PMAT](ch20-00-refactor.md)
 - [Chapter 21: Template Generation and Project Scaffolding](ch21-00-templates.md)
 - [Chapter 22: System Diagnostics and Health Monitoring](ch22-00-diagnostics.md)
 - [Chapter 23: Performance Testing Suite](ch23-00-testing.md)

@@ -1,543 +1,121 @@
 #!/bin/bash
-# TDD Test: Chapter 14 - Quality-Driven Development (QDD)
-# Tests QDD analysis with real PMAT commands
-
-set -e
-
-# pmat shim: when pmat is absent, fail silently (no "command not found" text
-# for greps to match); every caller then takes its SKIPPED arm.
-pmat() {
-    type -P pmat >/dev/null 2>&1 || return 127
-    command pmat "$@"
-}
-
-
-echo "=== Testing Chapter 14: Quality-Driven Development (QDD) ==="
-
-# EVERY `pmat qdd` CALL IN THIS FILE USED THE WRONG SIGNATURE, and the mock
-# mode above is why nobody noticed. The real forms:
-#   qdd create    --code-type/--name/--purpose flags, not positionals, and
-#                 --input takes `type:name` pairs ("int:a"), not "int a".
-#   qdd refactor  the file goes in `-f/--file`, not a positional.
-#   qdd validate  the path goes in `-p/--path`, not a positional.
-# A positional argument makes pmat exit with "unexpected argument found",
-# which every test below reported as a QDD failure once mock mode was fixed.
-# Check if pmat is available.
-#
-# MOCK_MODE IS INITIALISED HERE, AND THAT IS THE WHOLE POINT. This block used to
-# leave it UNSET on the success path: `MOCK_MODE=true` was assigned only in the
-# not-found branch, and `MOCK_MODE=false` only inside
-# `if [ "$PMAT_BIN" != "pmat" ] && ...`, which is false precisely when pmat WAS
-# found on PATH. Every guard below reads `[ "$MOCK_MODE" = false ]`, and with the
-# variable unset that test is FALSE -- so a working, installed pmat selected the
-# MOCK branch and the script never invoked pmat once.
-#
-# That is what paiml/pmat#1084's falsification control caught: the chapter passed
-# against a deliberately BROKEN pmat, because it was never calling pmat either
-# way.
-MOCK_MODE=false
-PMAT_BIN=""
-if type -P pmat &> /dev/null; then
-    PMAT_BIN="pmat"
-    echo "✅ PMAT detected in PATH"
-elif [ -x "../paiml-mcp-agent-toolkit/target/release/pmat" ]; then
-    PMAT_BIN="../paiml-mcp-agent-toolkit/target/release/pmat"
-    echo "✅ PMAT detected in target/release"
-elif [ -x "../paiml-mcp-agent-toolkit/target/debug/pmat" ]; then
-    PMAT_BIN="../paiml-mcp-agent-toolkit/target/debug/pmat"
-    echo "✅ PMAT detected in target/debug"
-else
-    echo "⚠️  PMAT not found, using mock tests"
-    MOCK_MODE=true
-    PMAT_BIN="pmat"  # Set to default for mock mode
-fi
-
-if [ "$MOCK_MODE" = false ]; then
-    echo "Using PMAT binary: $PMAT_BIN"
-fi
-
-TEST_DIR=$(mktemp -d)
-cd "$TEST_DIR"
+# Chapter 27: Quality-Driven Development. Runs the commands of the chapter and checks what the
+# chapter says about them. An older pmat than 3.75.1 skips what is new in 3.75.1.
+set -u
 
 PASS_COUNT=0
 FAIL_COUNT=0
 SKIP_COUNT=0
 
-test_pass() {
-    echo "✅ PASS: $1"
-    PASS_COUNT=$((PASS_COUNT + 1))
+test_pass() { echo "✅ PASS: $1"; PASS_COUNT=$((PASS_COUNT + 1)); }
+test_fail() { echo "❌ FAIL: $1"; FAIL_COUNT=$((FAIL_COUNT + 1)); }
+test_skip() { echo "⚠️  SKIPPED: $1"; SKIP_COUNT=$((SKIP_COUNT + 1)); }
+
+# check NAME WANTED_EXIT_CODE WANTED_TEXT COMMAND…
+check() {
+    local name=$1 want=$2 text=$3 out rc
+    shift 3
+    out=$("$@" 2>&1)
+    rc=$?
+    if [ "$rc" -eq "$want" ] && grep -qF -- "$text" <<< "$out"; then
+        test_pass "$name"
+    else
+        test_fail "$name: exit code $rc (wanted $want), wanted the text '$text' in:"
+        printf '%s\n' "$out" | head -n 20
+    fi
 }
 
-test_fail() {
-    echo "❌ FAIL: $1"
-    FAIL_COUNT=$((FAIL_COUNT + 1))
-}
-
-# A check that did not run is SKIPPED and counts zero passes.
-test_skip() {
-    echo "⚠️  SKIPPED: $1"
-    SKIP_COUNT=$((SKIP_COUNT + 1))
-}
-
-# Test 1: Create test files for QDD operations
-echo ""
-echo "Test 1: Creating test files for QDD operations"
-
-# Create a high complexity file that needs refactoring
-cat > complex_function.py << 'EOF'
-def complex_payment_processor(user_data, payment_info, config):
-    """Complex function that needs QDD refactoring."""
-    if user_data is None:
-        return None
-    
-    if not user_data.get('id'):
-        raise ValueError("User ID required")
-    
-    if payment_info is None:
-        raise ValueError("Payment info required")
-    
-    if config.get('validation_level') == 'strict':
-        if not payment_info.get('card_number'):
-            raise ValueError("Card number required")
-        if len(payment_info.get('card_number', '')) < 16:
-            raise ValueError("Invalid card number")
-        if not payment_info.get('cvv'):
-            raise ValueError("CVV required")
-        if not payment_info.get('expiry'):
-            raise ValueError("Expiry date required")
-        
-        # Complex validation logic
-        if payment_info.get('amount', 0) > config.get('max_amount', 1000):
-            if not user_data.get('verified'):
-                if not user_data.get('kyc_completed'):
-                    raise ValueError("KYC required for large transactions")
-                if user_data.get('risk_score', 0) > 50:
-                    raise ValueError("High risk user")
-            else:
-                if payment_info.get('amount', 0) > config.get('verified_max', 10000):
-                    raise ValueError("Amount exceeds verified limit")
-        
-        # More nested logic
-        for previous_payment in user_data.get('payment_history', []):
-            if previous_payment.get('status') == 'failed':
-                if previous_payment.get('failure_reason') == 'fraud':
-                    raise ValueError("Previous fraud detected")
-    
-    # Process payment
-    result = {
-        'user_id': user_data['id'],
-        'amount': payment_info.get('amount'),
-        'status': 'pending'
-    }
-    
-    return result
-EOF
-
-echo "  fixture: Test files created (not an assertion)"
-
-# Test 2: QDD Create command
-echo ""
-echo "Test 2: QDD Create operation"
-
-if [ "$MOCK_MODE" = false ]; then
-    if $PMAT_BIN qdd create --code-type function --name add_numbers --purpose "Add two numbers" --profile standard --input int:a --input int:b --output int > qdd_create.txt 2>&1; then
-        test_pass "QDD create command completed"
-        
-        if grep -q "Generated Code:" qdd_create.txt || grep -q "function" qdd_create.txt || grep -q "Quality" qdd_create.txt; then
-            test_pass "QDD create output contains expected elements"
-        else
-            test_fail "QDD create output missing expected elements"
-        fi
-    else
-        test_fail "QDD create command failed"
-    fi
-else
-    # Mock test
-    cat > qdd_create.txt << 'EOF'
-🎯 QDD Code Creation Successful!
-✅ Quality Profile: Standard
-📊 Quality Score: 92.5
-🔧 Complexity: 3
-📈 Coverage: 85.0%
-🏗️  TDG Score: 2
-
-📝 Generated Code:
-def add_numbers(a: int, b: int) -> int:
-    """Add two numbers together.
-    
-    Args:
-        a: First number
-        b: Second number
-        
-    Returns:
-        Sum of a and b
-        
-    Examples:
-        >>> add_numbers(2, 3)
-        5
-    """
-    if not isinstance(a, int) or not isinstance(b, int):
-        raise TypeError("Both arguments must be integers")
-    
-    return a + b
-
-🧪 Generated Tests:
-def test_add_numbers():
-    assert add_numbers(2, 3) == 5
-    assert add_numbers(0, 0) == 0
-    assert add_numbers(-1, 1) == 0
-
-📚 Generated Documentation:
-# add_numbers Function
-
-Adds two integers with proper type checking and error handling.
-
-## Quality Metrics
-- Complexity: 3 (Excellent)
-- Coverage: 85% (Good)
-- TDG Score: 2 (Acceptable)
-EOF
-    test_skip "Mock QDD create completed"
-fi
-
-# Test 3: QDD Refactor command
-echo ""
-echo "Test 3: QDD Refactor operation"
-
-if [ "$MOCK_MODE" = false ]; then
-    if $PMAT_BIN qdd refactor -f complex_function.py --profile standard --dry-run > qdd_refactor.txt 2>&1; then
-        test_pass "QDD refactor dry-run completed"
-        
-        if grep -q "DRY RUN" qdd_refactor.txt || grep -q "refactor" qdd_refactor.txt || grep -q "complexity" qdd_refactor.txt; then
-            test_pass "QDD refactor output contains expected elements"
-        else
-            test_fail "QDD refactor output missing expected elements"
-        fi
-    else
-        test_fail "QDD refactor command failed"
-    fi
-else
-    # Mock test
-    cat > qdd_refactor.txt << 'EOF'
-🔍 DRY RUN: Would refactor file: complex_function.py
-📊 Quality profile: Standard
-🔧 Max complexity: 10
-📈 Min coverage: 80%
-⚠️  Use without --dry-run to execute refactoring
-
-Analysis Results:
-- Current complexity: 15 (exceeds threshold)
-- Recommended actions: Extract validation logic, reduce nesting
-- Estimated refactor time: 15 minutes
-- Quality improvement: B- → A
-EOF
-    test_skip "Mock QDD refactor completed"
-fi
-
-# Test 4: QDD Validate command
-echo ""
-echo "Test 4: QDD Validate operation"
-
-if [ "$MOCK_MODE" = false ]; then
-    if $PMAT_BIN qdd validate -p . --profile standard --format summary > qdd_validate.txt 2>&1; then
-        test_pass "QDD validate command completed"
-        
-        if grep -q "Validation" qdd_validate.txt || grep -q "Quality" qdd_validate.txt || grep -q "PASSED\|FAILED" qdd_validate.txt; then
-            test_pass "QDD validate output contains expected elements"
-        else
-            test_fail "QDD validate output missing expected elements"
-        fi
-    else
-        test_fail "QDD validate command failed"
-    fi
-else
-    # Mock test
-    cat > qdd_validate.txt << 'EOF'
-🔍 QDD Quality Validation
-📁 Path: .
-✅ Quality Profile: Standard
-📊 Thresholds:
-  🔧 Max Complexity: 10
-  📈 Min Coverage: 80%
-  🏗️  Max TDG: 5
-  🚫 Zero SATD: true
-
-📋 Validation Summary:
-Status: ✅ PASSED
-EOF
-    test_skip "Mock QDD validate completed"
-fi
-
-# Test 5: QDD Quality Profiles
-echo ""
-echo "Test 5: QDD Quality Profiles"
-
-# Test different profile configurations
-# The three profiles pmat actually accepts. `pmat qdd validate --help` states
-# them as `[possible values: extreme, standard, relaxed]`, and clap rejects
-# anything else before the command runs. "enterprise", "startup" and "legacy"
-# were listed here and in the chapter text, and pmat has never had them --
-# every one of those three exited with a clap error that mock mode hid.
-profiles=("extreme" "standard" "relaxed")
-
-for profile in "${profiles[@]}"; do
-    if [ "$MOCK_MODE" = false ]; then
-        if $PMAT_BIN qdd validate -p . --profile "$profile" --format summary > "qdd_profile_${profile}.txt" 2>&1; then
-            test_pass "QDD $profile profile validation completed"
-        else
-            test_fail "QDD $profile profile validation failed"
-        fi
-    else
-        # Mock profile output
-        cat > "qdd_profile_${profile}.txt" << EOF
-🔍 QDD Quality Validation - ${profile} Profile
-Status: ✅ PASSED
-EOF
-        test_skip "Mock QDD $profile profile completed"
-    fi
-done
-
-# Test 6: QDD Output Formats
-echo ""
-echo "Test 6: QDD Output Formats"
-
-formats=("summary" "detailed" "json" "markdown")
-
-for format in "${formats[@]}"; do
-    if [ "$MOCK_MODE" = false ]; then
-        if $PMAT_BIN qdd validate -p . --format "$format" > "qdd_format_${format}.txt" 2>&1; then
-            test_pass "QDD $format format completed"
-        else
-            test_fail "QDD $format format failed"
-        fi
-    else
-        # Mock format outputs
-        case "$format" in
-            "json")
-                cat > "qdd_format_${format}.txt" << 'EOF'
-{
-  "status": "passed",
-  "profile": "standard",
-  "path": ".",
-  "validation_time": "2025-09-08T12:00:00Z",
-  "thresholds": {
-    "max_complexity": 10,
-    "min_coverage": 80,
-    "max_tdg": 5
-  }
-}
-EOF
-                ;;
-            "markdown")
-                cat > "qdd_format_${format}.txt" << 'EOF'
-# QDD Validation Report
-
-**Status:** ✅ PASSED
-**Profile:** Standard
-**Path:** .
-**Date:** 2025-09-08 12:00:00 UTC
-
-## Quality Metrics
-- Complexity: ✅ Within limits
-- Coverage: ✅ Above threshold
-- Technical Debt: ✅ Acceptable
-EOF
-                ;;
-            *)
-                cat > "qdd_format_${format}.txt" << 'EOF'
-📋 QDD Validation Results
-Status: ✅ PASSED
-EOF
-                ;;
-        esac
-        test_skip "Mock QDD $format format completed"
-    fi
-done
-
-# Test 7: QDD Code Generation with Quality Profiles
-echo ""
-echo "Test 7: QDD Code Generation with Different Profiles"
-
-if [ "$MOCK_MODE" = false ]; then
-    # Test extreme profile generation
-    if $PMAT_BIN qdd create --code-type function --name validate_email --purpose "Validate email address" --profile extreme --input str:email --output bool > qdd_extreme.txt 2>&1; then
-        test_pass "QDD extreme profile generation completed"
-    else
-        test_fail "QDD extreme profile generation failed"
-    fi
-else
-    # Mock extreme profile output
-    cat > qdd_extreme.txt << 'EOF'
-🎯 QDD Code Creation Successful!
-✅ Quality Profile: Extreme
-📊 Quality Score: 98.5
-🔧 Complexity: 2
-📈 Coverage: 95.0%
-🏗️  TDG Score: 1
-
-📝 Generated Code:
-def validate_email(email: str) -> bool:
-    """Validate email address with strict quality standards.
-    
-    Args:
-        email: Email address to validate
-        
-    Returns:
-        True if valid, False otherwise
-        
-    Examples:
-        >>> validate_email("test@example.com")
-        True
-        >>> validate_email("invalid")
-        False
-        
-    Raises:
-        TypeError: If email is not a string
-    """
-    if not isinstance(email, str):
-        raise TypeError("Email must be a string")
-    
-    import re
-    pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
-    return bool(re.match(pattern, email))
-EOF
-    test_skip "Mock QDD extreme profile completed"
-fi
-
-# Test 8: QDD MCP Integration Format
-echo ""
-echo "Test 8: QDD MCP tool integration"
-
-cat > mcp_qdd_request.json << 'EOF'
-{
-  "name": "quality_driven_development",
-  "arguments": {
-    "operation": "create",
-    "spec": {
-      "code_type": "function",
-      "name": "calculate_discount",
-      "purpose": "Calculate discount percentage based on user tier",
-      "inputs": [
-        {"name": "user_tier", "type": "str"},
-        {"name": "base_amount", "type": "float"}
-      ],
-      "outputs": {"name": "discount", "type": "float"}
-    },
-    "quality_profile": "standard"
-  }
-}
-EOF
-
-if [ -f mcp_qdd_request.json ]; then
-    test_skip "MCP QDD request format validated"
-else
-    test_fail "Failed to create MCP QDD request"
-fi
-
-# Test 9: QDD Configuration Files
-echo ""
-echo "Test 9: QDD Configuration"
-
-cat > qdd-config.toml << 'EOF'
-[qdd]
-default_profile = "standard"
-auto_generate_tests = true
-auto_generate_docs = true
-
-[qdd.profiles.custom]
-max_complexity = 8
-max_cognitive = 8
-min_coverage = 85
-max_tdg = 4
-zero_satd = true
-zero_dead_code = true
-require_doctests = true
-require_property_tests = false
-
-[qdd.patterns]
-enforce_solid = true
-enforce_dry = true
-enforce_kiss = true
-enforce_yagni = false
-
-[qdd.rules]
-[[qdd.rules.custom]]
-name = "no_print_statements"
-description = "Avoid print statements in production code"
-severity = "warning"
-pattern = "print\\("
-
-[[qdd.rules.custom]]
-name = "proper_logging"
-description = "Use logging instead of print"
-severity = "error"
-pattern = "print\\("
-EOF
-
-if [ -f qdd-config.toml ]; then
-    test_skip "QDD configuration created"
-else
-    test_fail "Failed to create QDD configuration"
-fi
-
-# Test 10: QDD Toyota Way Principles Validation
-echo ""
-echo "Test 10: QDD Toyota Way Principles"
-
-cat > toyota_way_examples.py << 'EOF'
-# Example demonstrating QDD Toyota Way principles
-
-# Single Responsibility Principle (SRP)
-def validate_user_input(user_input):
-    """Validate user input - single responsibility."""
-    return user_input is not None and len(user_input.strip()) > 0
-
-def format_user_output(data):
-    """Format output - separate responsibility.""" 
-    return f"Result: {data}"
-
-# DRY Principle - No duplication
-def calculate_tax(amount, rate):
-    """Calculate tax with DRY principle."""
-    if amount < 0:
-        raise ValueError("Amount cannot be negative")
-    return amount * rate
-
-# KISS Principle - Keep it simple
-def is_even(number):
-    """Simple even number check."""
-    return number % 2 == 0
-
-# Quality metrics should be excellent
-def add(a, b):
-    """Add two numbers - minimal complexity."""
-    return a + b
-EOF
-
-if [ -f toyota_way_examples.py ]; then
-    test_skip "Toyota Way examples created"
-else
-    test_fail "Failed to create Toyota Way examples"
-fi
-
-# Cleanup
-cd /
-rm -rf "$TEST_DIR"
-
-echo ""
-echo "=== Chapter 14 QDD Test Summary ==="
-echo "Passed: $PASS_COUNT"
-echo "Failed: $FAIL_COUNT"
-echo "Skipped: $SKIP_COUNT"
-
-if [ $FAIL_COUNT -eq 0 ] && [ $PASS_COUNT -eq 0 ]; then
-    echo "⚠️  SKIPPED: this run verified NOTHING"
+if ! type -P pmat > /dev/null 2>&1; then
+    test_skip "pmat is not on PATH: nothing was verified"
     exit 0
 fi
-if [ $FAIL_COUNT -eq 0 ]; then
-    echo "✅ All QDD tests passed!"
-    exit 0
+
+VERSION=$(pmat --version | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+echo "=== Chapter 27 (QDD) with pmat $VERSION ==="
+since_3_75_1() {
+    local major minor patch
+    IFS=. read -r major minor patch <<< "$VERSION"
+    [ $((major * 1000000 + minor * 1000 + patch)) -ge 3075001 ]
+}
+
+TEST_DIR=$(mktemp -d)
+trap 'rm -rf "$TEST_DIR"' EXIT
+cd "$TEST_DIR" || exit 1
+mkdir -p clean/src deep/src
+printf 'pub fn area(w: u32) -> u32 {\n    w * 2\n}\n' > clean/src/lib.rs
+# One function with a cyclomatic complexity above 10
+{
+    echo 'pub fn deep(n: u32) -> u32 {'
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+        echo "    if n == $i { return $i; }"
+    done
+    printf '    0\n}\n'
+} > deep/src/lib.rs
+
+echo "--- Check code against a profile"
+check "validate names a function over the limit" 0 "over the limit of 10" \
+    pmat qdd validate --path deep --profile standard
+check "the relaxed profile accepts it" 0 "INCOMPLETE" pmat qdd validate --path deep --profile relaxed
+check "clean code is incomplete, not passed" 0 "INCOMPLETE" pmat qdd validate --path clean
+check "coverage is not measured" 0 "which this command does not perform" pmat qdd validate --path clean
+check "--strict refuses what was not measured" 1 "did not pass (strict mode)" \
+    pmat qdd validate --path clean --strict
+for format in summary detailed json markdown; do
+    check "the format $format" 0 "coverage" pmat qdd validate --path clean --format "$format"
+done
+check "there is no profile enterprise" 2 "[possible values: extreme, standard, relaxed]" \
+    pmat qdd validate --path clean --profile enterprise
+
+echo "--- In a script"
+for project in clean deep; do
+    pmat qdd validate --path "$project" --format json --output "$project.json" > /dev/null 2>&1
+done
+if ! type -P jq > /dev/null 2>&1; then
+    test_skip "jq is not on PATH: the JSON was not read"
+elif jq -e '.violations == []' clean.json > /dev/null && ! jq -e '.violations == []' deep.json > /dev/null; then
+    test_pass "the JSON tells clean code from code over a limit"
 else
-    echo "❌ Some tests failed"
-    exit 1
+    test_fail "the violations in clean.json and deep.json are not as the chapter says"
 fi
+
+echo "--- Create a template"
+create=(pmat qdd create --name add_numbers --purpose "Add two numbers"
+    --input "i32:a" --input "i32:b" --output i32)
+check "create prints the function" 0 "pub fn add_numbers(a: i32, b: i32) -> Result<i32> {" "${create[@]}"
+check "create says that it is a template" 0 "nothing is implemented yet" "${create[@]}"
+for kind in module service test; do
+    check "the code type $kind" 0 "Generated Code:" \
+        pmat qdd create --code-type "$kind" --name thing --purpose "Do a thing"
+done
+check "--output-file writes the code and its documentation" 0 "Generated documentation written to: add.md" \
+    "${create[@]}" --output-file add.rs
+if grep -q 'pub fn add_numbers' add.rs && grep -q '# add_numbers' add.md; then
+    test_pass "both files are there"
+else
+    test_fail "add.rs or add.md is missing or empty"
+fi
+
+echo "--- New in 3.75.1"
+if since_3_75_1; then
+    echo 'my notes' > add.md
+    check "the documentation gets a free name" 0 "add.doc1.md" "${create[@]}" --output-file add.rs
+    if [ "$(cat add.md)" = "my notes" ]; then
+        test_pass "an existing add.md is kept"
+    else
+        test_fail "add.md was replaced"
+    fi
+    before=$(cksum deep/src/lib.rs)
+    check "refactor refuses" 2 "is not implemented: deep/src/lib.rs was not read or changed" \
+        pmat qdd refactor --file deep/src/lib.rs
+    if [ "$(cksum deep/src/lib.rs)" = "$before" ]; then
+        test_pass "refactor changes no file"
+    else
+        test_fail "refactor changed deep/src/lib.rs"
+    fi
+else
+    test_skip "the refusal of refactor and the free name for add.md: they exist since 3.75.1, this is $VERSION"
+fi
+
+echo ""
+echo "Passed: $PASS_COUNT, failed: $FAIL_COUNT, skipped: $SKIP_COUNT"
+[ "$FAIL_COUNT" -eq 0 ] && [ "$PASS_COUNT" -gt 0 ]

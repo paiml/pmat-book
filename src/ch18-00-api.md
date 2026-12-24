@@ -202,9 +202,9 @@ until curl -sf -m 2 http://127.0.0.1:8791/ \
 relative to the current directory. Two things about that are worth knowing before you
 start, because both cost a confused ten minutes otherwise:
 
-- **The directory must already exist.** `pmat roadmap init` does not create it; it
-  fails with `Failed to write roadmap to docs/execution/roadmap.md: No such file or
-  directory (os error 2)` and exit 1.
+- **The directory must already exist, up to 3.75.0.** There, `pmat roadmap init` fails
+  with `Failed to write roadmap to docs/execution/roadmap.md: No such file or directory
+  (os error 2)` and exit 1. Since 3.75.1 it creates the directory.
 - **Task IDs are exactly four digits.** The parser matches `PMAT-\d{4}`, so
   `PMAT-0001` is a task and `PMAT-001` is invisible — `pmat roadmap start PMAT-001`
   answers `Task PMAT-001 not found in roadmap`.
@@ -431,7 +431,7 @@ Every row verified against pmat 3.32.0:
 
 | Command | Required arguments | Notes |
 |---------|--------------------|-------|
-| `pmat roadmap init` | `--version`, `--title` | Also `--duration-days`, `--priority`. `docs/execution/` must exist |
+| `pmat roadmap init` | `--version`, `--title` | Also `--duration-days`, `--priority`. Up to 3.75.0 `docs/execution/` must exist |
 | `pmat roadmap status` | — | `--sprint`, `--task`, `--format` |
 | `pmat roadmap todos` | — | Writes `todos.md`. `--output`, `--sprint`, `--include-quality-gates`. No `--format` |
 | `pmat roadmap start` | `<TASK_ID>` | `--create-branch` |

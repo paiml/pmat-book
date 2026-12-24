@@ -596,6 +596,12 @@ pmat comply migrate --dry-run           # Preview changes
 pmat comply migrate --force             # Proceed past breaking changes
 ```
 
+It first copies the old configuration to `.pmat/backup/<N>/`. Since 3.75.1 it
+leaves a pre-commit hook alone that is not from `pmat hooks install`, for
+example your own one or the one of `pmat comply enforce`, and ends with
+`⚠ Migration complete, except for the git hooks`. Version 3.75.0 replaced the
+hook of `comply enforce` with a weaker one.
+
 ### pmat comply diff
 
 Shows the changelog between your project's version and the current binary:
@@ -615,17 +621,37 @@ pmat comply upgrade --target popperian --dry-run
 pmat comply upgrade --target popperian
 ```
 
-The Popperian upgrade installs strict enforcement: 95% minimum coverage, zero TDG regression, complexity limits, and Popper falsification contracts.
+The upgrade does three things:
+
+- It records the present state of the project as a contract,
+  `.pmat-work/baseline-v1/contract.json`.
+- It writes a ticket into `.pmat-tickets/` when the project has technical debt.
+- It installs the three hooks of `pmat comply enforce`. Version 3.75.0 only said
+  so. If you upgraded with it, run `pmat comply enforce`.
 
 ### pmat comply enforce
 
-Installs or removes mandatory git hooks for work tracking:
+Installs or removes the git hooks for work tracking:
 
 ```bash
-pmat comply enforce                     # Install hooks (with confirmation)
-pmat comply enforce --yes               # Skip confirmation
+pmat comply enforce                     # List the hooks, then install them
+pmat comply enforce --yes               # Install them without the list
 pmat comply enforce --disable           # Remove hooks
 ```
+
+| Hook | What it does |
+|------|--------------|
+| `pre-commit` | refuses a commit without an active ticket |
+| `commit-msg` | refuses a message without a line `Pmat-Ticket: <id>` in its last paragraph |
+| `pre-push` | refuses commits without that line, and critical ComputeBrick violations (CB-2113 and [Chapter 42](ch42-00-computebrick-compliance.md)) |
+
+A ticket is active when its status is in progress, or when the branch is named
+`work/PMAT-<number>`. Hooks that were installed by 3.75.0 or older announced
+that rule and let every commit through, so run `pmat comply enforce` again after
+the update.
+
+A hook of your own stays where it is:
+`⚠ pre-commit hook exists but is not PMAT - kept; not enforced: …`.
 
 ### pmat comply report
 
@@ -693,7 +719,7 @@ The `pmat infra-score` command was added as a new top-level scorer (see Chapter 
 
 ### CUDA-TDG Default Mode
 
-The `pmat cuda-tdg` command no longer hard-fails in default report mode. Quality gate enforcement is now exclusive to the `pmat cuda-tdg gate` subcommand, making the default mode safe for informational use.
+The `pmat cuda-tdg` command no longer hard-fails in default report mode, which makes it safe for informational use. It fails with the `pmat cuda-tdg gate` subcommand, and since 3.75.1 also when you give it `--min-score` or `--fail-on-p0`; before, both were ignored without `gate`.
 
 ### Bug Fixes
 

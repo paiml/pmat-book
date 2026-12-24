@@ -1,382 +1,144 @@
 #!/bin/bash
-# TDD Test: Chapter 6 - pmat scaffold Command
-# Tests project and agent scaffolding features
-
-set -e
-
-# pmat shim: when pmat is absent, fail silently (no "command not found" text
-# for greps to match); every caller then takes its SKIPPED arm.
-pmat() {
-    type -P pmat >/dev/null 2>&1 || return 127
-    command pmat "$@"
-}
-
-
-echo "=== Testing Chapter 6: pmat scaffold Command ==="
-
-# Check if pmat is available
-PMAT_BIN=""
-if type -P pmat &> /dev/null; then
-    PMAT_BIN="pmat"
-    MOCK_MODE=false
-    echo "✅ PMAT detected in PATH"
-elif [ -x "../paiml-mcp-agent-toolkit/target/release/pmat" ]; then
-    PMAT_BIN="../paiml-mcp-agent-toolkit/target/release/pmat"
-    echo "✅ PMAT detected in target/release"
-elif [ -x "../paiml-mcp-agent-toolkit/target/debug/pmat" ]; then
-    PMAT_BIN="../paiml-mcp-agent-toolkit/target/debug/pmat"
-    echo "✅ PMAT detected in target/debug"
-else
-    echo "⚠️  PMAT not found, using mock tests"
-    MOCK_MODE=true
-    PMAT_BIN="pmat"
-fi
-
-if [ "$PMAT_BIN" != "pmat" ] && [ -x "$PMAT_BIN" ]; then
-    MOCK_MODE=false
-    echo "Using PMAT binary: $PMAT_BIN"
-fi
-
-TEST_DIR=$(mktemp -d)
-cd "$TEST_DIR"
+# Chapter 6: pmat scaffold. Runs the commands of the chapter and checks what the chapter says
+# about them. An older pmat than 3.75.1 skips what is new in 3.75.1. The generated projects are
+# not built here, because that needs the network.
+set -u
 
 PASS_COUNT=0
 FAIL_COUNT=0
 SKIP_COUNT=0
 
-test_pass() {
-    echo "✅ PASS: $1"
-    PASS_COUNT=$((PASS_COUNT + 1))
+test_pass() { echo "✅ PASS: $1"; PASS_COUNT=$((PASS_COUNT + 1)); }
+test_fail() { echo "❌ FAIL: $1"; FAIL_COUNT=$((FAIL_COUNT + 1)); }
+test_skip() { echo "⚠️  SKIPPED: $1"; SKIP_COUNT=$((SKIP_COUNT + 1)); }
+
+# check NAME WANTED_EXIT_CODE WANTED_TEXT COMMAND…
+check() {
+    local name=$1 want=$2 text=$3 out rc
+    shift 3
+    out=$("$@" 2>&1)
+    rc=$?
+    if [ "$rc" -eq "$want" ] && grep -qF -- "$text" <<< "$out"; then
+        test_pass "$name"
+    else
+        test_fail "$name: exit code $rc (wanted $want), wanted the text '$text' in:"
+        printf '%s\n' "$out" | tail -n 25
+    fi
 }
 
-test_fail() {
-    echo "❌ FAIL: $1"
-    FAIL_COUNT=$((FAIL_COUNT + 1))
+# created NAME PATH…: every path exists
+created() {
+    local name=$1 path missing=""
+    shift
+    for path in "$@"; do
+        [ -e "$path" ] || missing="$missing $path"
+    done
+    if [ -z "$missing" ]; then test_pass "$name"; else test_fail "$name: missing$missing"; fi
 }
 
-# A check that did not run is SKIPPED and counts zero passes.
-test_skip() {
-    echo "⚠️  SKIPPED: $1"
-    SKIP_COUNT=$((SKIP_COUNT + 1))
+# absent NAME PATH: nothing was written there
+absent() {
+    if [ -e "$2" ]; then test_fail "$1: $2 exists"; else test_pass "$1"; fi
 }
 
-# Test 1: List available agent templates
-echo ""
-echo "Test 1: List available agent templates"
-
-if [ "$MOCK_MODE" = false ]; then
-    if $PMAT_BIN scaffold list-templates > templates.txt 2>&1; then
-        test_pass "List templates command completed"
-        
-        if grep -q "Available Agent Templates\|templates available" templates.txt; then
-            test_pass "Templates list contains expected content"
-        else
-            test_fail "Templates list missing expected content"
-        fi
-    else
-        test_fail "List templates command failed"
-    fi
-else
-    cat > templates.txt << 'EOF'
-📦 Available Agent Templates:
-
-  • mcp-server - Basic MCP server with tools and prompts
-  • state-machine - Deterministic state machine agent  
-  • hybrid - Hybrid agent with deterministic core
-  • calculator - Example calculator agent
-  • custom - Custom template from path
-
-Total: 5 templates available
-EOF
-    test_skip "Mock list templates completed"
-fi
-
-# Test 2: Scaffold a basic project
-echo ""
-echo "Test 2: Scaffold basic project"
-
-mkdir -p test-project
-cd test-project
-
-if [ "$MOCK_MODE" = false ]; then
-    # 3.44.0 writes <cwd>/<project_name>/ and takes -p project_name=...
-    # (--param name= is not a recognised key), so generate from the parent dir.
-    if (cd .. && $PMAT_BIN scaffold project rust --templates=makefile,readme -p project_name=test-project -p description="Test project" > test-project/scaffold.log 2>&1); then
-        test_pass "Project scaffolding completed"
-        
-        if [ -f "Makefile" ] && [ -f "README.md" ]; then
-            test_pass "Expected project files created"
-        else
-            test_fail "Expected project files not found"
-        fi
-    else
-        test_fail "Project scaffolding failed"
-    fi
-else
-    # Mock file creation
-    cat > Makefile << 'EOF'
-# Test Project Makefile
-.PHONY: build test clean
-
-build:
-	cargo build
-
-test:
-	cargo test
-
-clean:
-	cargo clean
-EOF
-
-    cat > README.md << 'EOF'
-# test-project
-
-A scaffolded Rust project generated with PMAT.
-
-## Getting Started
-
-```bash
-make build
-make test
-```
-EOF
-    
-    cat > scaffold.log << 'EOF'
-✅ Generated: Makefile
-✅ Generated: README.md
-📦 Project scaffolded successfully with 2 templates
-EOF
-    test_skip "Mock project scaffolding completed"
-fi
-
-cd ..
-
-# Test 3: Scaffold MCP agent (dry-run)
-echo ""
-echo "Test 3: Scaffold MCP agent (dry-run)"
-
-if [ "$MOCK_MODE" = false ]; then
-    # Agent names take underscores, not hyphens; 'logging' is not a feature in
-    # 3.44.0 (it is skipped with a warning), so use 'monitoring,tracing'.
-    if $PMAT_BIN scaffold agent --name test_agent --template mcp-server --features monitoring,tracing --dry-run > agent-dry-run.txt 2>&1; then
-        test_pass "Agent dry-run completed"
-
-        if grep -q "Dry run mode\|would generate" agent-dry-run.txt; then
-            test_pass "Dry-run output contains expected preview"
-        else
-            test_fail "Dry-run output missing expected preview"
-        fi
-    else
-        test_fail "Agent dry-run failed"
-    fi
-else
-    cat > agent-dry-run.txt << 'EOF'
-🔍 Dry Run: Would generate MCP agent 'test-agent'
-
-Template: mcp-server
-Features: logging, monitoring
-Quality Level: strict
-
-Files that would be generated:
-  📄 src/main.rs (325 lines)
-  📄 Cargo.toml (45 lines)
-  📄 src/tools/mod.rs (125 lines)
-  📄 src/prompts/mod.rs (89 lines)
-  📄 tests/integration.rs (156 lines)
-  📄 README.md (234 lines)
-  📄 .gitignore (23 lines)
-
-Total: 7 files, 997 lines
-EOF
-    test_skip "Mock agent dry-run completed"
-fi
-
-# Test 4: Scaffold actual MCP agent
-echo ""
-echo "Test 4: Scaffold actual MCP agent"
-
-if [ "$MOCK_MODE" = false ]; then
-    if $PMAT_BIN scaffold agent --name calculator_agent --template calculator --output calculator-agent --force > agent.log 2>&1; then
-        test_pass "Agent scaffolding completed"
-        
-        if [ -d "calculator-agent" ] && [ -f "calculator-agent/src/main.rs" ]; then
-            test_pass "Agent directory and main file created"
-        else
-            test_fail "Agent scaffolding didn't create expected structure"
-        fi
-    else
-        test_fail "Agent scaffolding failed"
-    fi
-else
-    mkdir -p calculator-agent/src
-    cat > calculator-agent/src/main.rs << 'EOF'
-//! Calculator MCP Agent
-//! Generated by PMAT scaffold
-
-use tokio;
-
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    println!("Calculator MCP Agent starting...");
-    Ok(())
-}
-EOF
-
-    cat > calculator-agent/Cargo.toml << 'EOF'
-[package]
-name = "calculator-agent"
-version = "0.1.0"
-edition = "2021"
-
-[dependencies]
-tokio = { version = "1.0", features = ["full"] }
-serde_json = "1.0"
-EOF
-
-    cat > agent.log << 'EOF'
-✅ Generated: calculator-agent/src/main.rs
-✅ Generated: calculator-agent/Cargo.toml
-🤖 MCP agent 'calculator-agent' scaffolded successfully
-EOF
-    test_skip "Mock agent scaffolding completed"
-fi
-
-# Test 5: Interactive scaffolding (simulated)
-echo ""
-echo "Test 5: Interactive scaffolding simulation"
-
-if [ "$MOCK_MODE" = false ]; then
-    # We can't easily test interactive mode, so skip for real tests
-    test_skip "Interactive mode testing not run (requires user input)"
-else
-    cat > interactive.log << 'EOF'
-🎯 Interactive Agent Scaffolding
-
-Agent name: my-interactive-agent
-Template type: hybrid
-Features: [logging, monitoring, persistence]
-Quality level: extreme
-Output directory: ./my-interactive-agent
-
-Preview generated, continue? (y/n): y
-✅ Agent scaffolded successfully!
-EOF
-    test_skip "Mock interactive scaffolding completed"
-fi
-
-# Test 6: Validate agent template
-echo ""
-echo "Test 6: Validate agent template"
-
-if [ "$MOCK_MODE" = false ]; then
-    # Create a simple template file to validate
-    mkdir -p templates
-    cat > templates/test-template.json << 'EOF'
-{
-    "name": "test-template",
-    "description": "A test template",
-    "files": {
-        "src/main.rs": "fn main() { println!(\"Hello\"); }"
-    }
-}
-EOF
-    
-    if $PMAT_BIN scaffold validate-template templates/test-template.json > validate.log 2>&1; then
-        test_pass "Template validation completed"
-    else
-        test_fail "Template validation failed"
-    fi
-else
-    cat > validate.log << 'EOF'
-✅ Template validation passed
-Template: test-template
-Format: Valid JSON
-Required fields: Present
-File structure: Valid
-EOF
-    test_skip "Mock template validation completed"
-fi
-
-# Test 7: Hybrid agent scaffolding
-echo ""
-echo "Test 7: Hybrid agent scaffolding"
-
-if [ "$MOCK_MODE" = false ]; then
-    # 3.44.0 requires both halves of a hybrid agent: a deterministic core and a
-    # probabilistic wrapper (either alone is rejected with exit 1).
-    if $PMAT_BIN scaffold agent --name hybrid_agent --template hybrid --deterministic-core state-machine --probabilistic-wrapper llm --quality extreme --dry-run > hybrid.log 2>&1; then
-        test_pass "Hybrid agent scaffolding (dry-run) completed"
-    else
-        test_fail "Hybrid agent scaffolding failed"
-    fi
-else
-    cat > hybrid.log << 'EOF'
-🔍 Dry Run: Hybrid Agent 'hybrid-agent'
-
-Architecture:
-  Deterministic Core: state-machine
-  Quality Level: extreme
-  
-Components:
-  📊 State Machine Core (deterministic)
-  🧠 LLM Wrapper (probabilistic) 
-  🔄 Error Recovery System
-  📝 Comprehensive Logging
-  🧪 Property-Based Tests
-
-Files: 15 files, 2,456 lines
-Quality Gates: All enabled
-EOF
-    test_skip "Mock hybrid agent scaffolding completed"
-fi
-
-# Test 8: Project scaffolding with multiple toolchains
-echo ""
-echo "Test 8: Multi-toolchain project scaffolding"
-
-if [ "$MOCK_MODE" = false ]; then
-    # 3.44.0 ignores --param name= (it writes to ./project/ and exits 0), so
-    # pass project_name with -p and check the files that must exist.
-    if $PMAT_BIN scaffold project python-uv --templates=makefile,readme,gitignore -p project_name=ml-project -p description="ML project" -p author="Test Author" > multi-toolchain.log 2>&1; then
-        test_pass "Multi-toolchain scaffolding completed"
-        if [ -f ml-project/Makefile ] && [ -f ml-project/README.md ] && [ -f ml-project/.gitignore ]; then
-            test_pass "Multi-toolchain project files created"
-        else
-            test_fail "Multi-toolchain project files not found"
-        fi
-    else
-        test_fail "Multi-toolchain scaffolding failed"
-    fi
-else
-    cat > multi-toolchain.log << 'EOF'
-✅ Generated: Makefile (Python/uv)
-✅ Generated: README.md  
-✅ Generated: .gitignore
-📦 Python-UV project 'ml-project' scaffolded successfully
-Author: Test Author
-Templates: 3/3 successful
-EOF
-    test_skip "Mock multi-toolchain scaffolding completed"
-fi
-
-# Cleanup
-cd /
-rm -rf "$TEST_DIR"
-
-echo ""
-echo "=== Chapter 6 Scaffold Test Summary ==="
-echo "Passed: $PASS_COUNT"
-echo "Failed: $FAIL_COUNT"
-echo "Skipped: $SKIP_COUNT"
-
-if [ $FAIL_COUNT -eq 0 ] && [ $PASS_COUNT -eq 0 ]; then
-    echo "⚠️  SKIPPED: this run verified NOTHING"
+if ! type -P pmat > /dev/null 2>&1; then
+    test_skip "pmat is not on PATH: nothing was verified"
     exit 0
 fi
-if [ $FAIL_COUNT -eq 0 ]; then
-    echo "✅ All scaffold tests passed!"
-    exit 0
+
+VERSION=$(pmat --version | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+echo "=== Chapter 6 (scaffold) with pmat $VERSION ==="
+since_3_75_1() {
+    local major minor patch
+    IFS=. read -r major minor patch <<< "$VERSION"
+    [ $((major * 1000000 + minor * 1000 + patch)) -ge 3075001 ]
+}
+
+TEST_DIR=$(mktemp -d)
+trap 'rm -rf "$TEST_DIR"' EXIT
+cd "$TEST_DIR" || exit 1
+
+echo "--- Project files"
+check "a project for Rust" 0 "Project scaffolded successfully" \
+    pmat scaffold project rust --templates makefile,readme,gitignore \
+    -p project_name=my_tool -p description="My tool"
+created "it has the three files" my_tool/README.md my_tool/Makefile my_tool/.gitignore
+absent "and no Cargo.toml" my_tool/Cargo.toml
+for toolchain in deno python-uv; do
+    check "a project for $toolchain" 0 "Project scaffolded successfully" \
+        pmat scaffold project "$toolchain" --templates makefile,readme,gitignore \
+        -p project_name="my_$toolchain" -p description="My tool"
+    created "it has the three files" "my_$toolchain/README.md" "my_$toolchain/Makefile" "my_$toolchain/.gitignore"
+done
+if since_3_75_1; then
+    check "a missing parameter is named, exit code 1" 1 "project_name - required parameter(s) missing" \
+        pmat scaffold project rust --templates makefile
 else
-    echo "❌ Some tests failed"
-    exit 1
+    test_skip "a missing parameter exits with 0 before 3.75.1"
 fi
+
+echo "--- Agents"
+for template in calculator hybrid mcp-server state-machine; do
+    check "the list has $template" 0 "$template" pmat scaffold list-templates
+done
+check "an MCP server" 0 "" pmat scaffold agent --name my_agent --template mcp-server
+created "it has the files that the chapter shows" my_agent/.pmat/agent.toml \
+    my_agent/.pmat/quality-gates.toml my_agent/Cargo.toml my_agent/README.md my_agent/src/main.rs \
+    my_agent/src/agent/core.rs my_agent/src/mcp/tools.rs my_agent/src/mcp/server.rs \
+    my_agent/src/quality my_agent/tests/deterministic.rs my_agent/tests/integration.rs
+check "a state machine" 0 "" pmat scaffold agent --name my_machine --template state-machine
+check "a calculator" 0 "" pmat scaffold agent --name my_calculator --template calculator
+check "a hybrid agent" 0 "" pmat scaffold agent --name my_hybrid --template hybrid \
+    --deterministic-core rules --probabilistic-wrapper llm
+created "each has its main.rs" my_machine/src/main.rs my_calculator/src/main.rs my_hybrid/src/main.rs
+check "a hybrid agent needs both options" 1 "" \
+    pmat scaffold agent --name half --template hybrid --deterministic-core rules
+check "a dry run says what it would do" 0 "Dry run mode - would generate the following" \
+    pmat scaffold agent --name not_yet --template mcp-server --dry-run
+absent "and writes nothing" not_yet
+
+echo "--- An existing folder"
+echo "mine" > my_agent/README.md
+check "is left alone" 1 "" pmat scaffold agent --name my_agent --template mcp-server
+if [ "$(cat my_agent/README.md)" = mine ]; then test_pass "my file is unchanged"; else test_fail "my file was replaced"; fi
+if since_3_75_1; then
+    check "--force writes into it" 0 "" pmat scaffold agent --name my_agent --template mcp-server --force
+    if [ "$(cat my_agent/README.md.pmat-backup)" = mine ]; then test_pass "and keeps my file"; else test_fail "my file is lost"; fi
+else
+    test_skip "--force keeps no copy before 3.75.1"
+fi
+
+echo "--- WebAssembly and sub-agents"
+check "a WebAssembly library" 0 "" pmat scaffold wasm --name my_wasm
+created "it has a Makefile and a git repository" my_wasm/Makefile my_wasm/Cargo.toml my_wasm/src/lib.rs my_wasm/.git
+check "a sub-agent" 0 "" pmat scaffold create-subagent complexity-analyst
+created "its definition is in .claude/subagents" .claude/subagents
+if since_3_75_1; then
+    echo "my own line" >> .claude/subagents/complexity-analyst.md
+    check "a definition that you changed is not replaced" 1 "complexity-analyst.md" \
+        pmat scaffold create-subagent complexity-analyst
+    check "my line is still there" 0 "my own line" tail -n 1 .claude/subagents/complexity-analyst.md
+else
+    test_skip "an existing definition is replaced before 3.75.1"
+fi
+
+echo "--- What PMAT refuses"
+if since_3_75_1; then
+    check "--features for an agent" 2 "--features" \
+        pmat scaffold agent --name no_agent --template mcp-server --features tracing
+    check "--quality for another template" 2 "--quality" \
+        pmat scaffold agent --name no_agent --template calculator --quality extreme
+    check "an unknown template" 2 "no_such_template" \
+        pmat scaffold agent --name no_agent --template no_such_template
+    absent "nothing was created" no_agent
+    check "--features for WebAssembly" 2 "--features" pmat scaffold wasm --name no_wasm --features simd
+    check "another framework" 2 "--framework pure-wasm" pmat scaffold wasm --name no_wasm --framework pure-wasm
+    absent "nothing was created" no_wasm
+    check "validate-template" 2 "not implemented" pmat scaffold validate-template my_agent/Cargo.toml
+else
+    test_skip "options without effect are accepted before 3.75.1"
+fi
+
+echo ""
+echo "Passed: $PASS_COUNT, failed: $FAIL_COUNT, skipped: $SKIP_COUNT"
+[ "$FAIL_COUNT" -eq 0 ]
