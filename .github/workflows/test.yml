@@ -1,16 +1,18 @@
 name: Test All Examples
 
+# Pushes and pull requests run this through gate.yml, so that the required
+# check `gate` needs these jobs.
 on:
-  push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
+  workflow_call:
   workflow_dispatch:
   schedule:
     # Weekly, for the one gate that has to RUN the commands rather than parse
     # them. It is too slow and too side-effecting for the PR path, but a gate
     # that never runs is not a gate.
     - cron: '17 5 * * 1'
+
+permissions:
+  contents: read
 
 env:
   # Single source of the pmat under test in test.yml (read by pmat-pin-freshness.yml).
@@ -313,6 +315,9 @@ jobs:
   dogfood-pmat:
     runs-on: ubuntu-latest
     needs: [test-ubuntu, test-macos, test-windows]
+    permissions:
+      contents: read
+      pull-requests: write
     
     steps:
     - uses: actions/checkout@v4
@@ -378,7 +383,8 @@ jobs:
         retention-days: 7
 
     - name: Comment PR with quality report
-      if: github.event_name == 'pull_request'
+      # A fork gets a read-only token and cannot comment. The checks above still run.
+      if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
       uses: actions/github-script@v6
       with:
         script: |
@@ -401,7 +407,17 @@ jobs:
     
     - name: Install mdBook
       run: |
-        cargo install mdbook
+        set -eu
+        # Same version as gate.yml and pages.yml. This job blocks merges.
+        v=v0.4.40
+        dir="$RUNNER_TEMP/mdbook"
+        mkdir -p "$dir"
+        curl -fsSL -o "$dir/mdbook.tar.gz" \
+          "https://github.com/rust-lang/mdBook/releases/download/${v}/mdbook-${v}-x86_64-unknown-linux-gnu.tar.gz"
+        tar -xzf "$dir/mdbook.tar.gz" -C "$dir"
+        echo "$dir" >> "$GITHUB_PATH"
+        "$dir/mdbook" --version
+        # No version of this one is named in the repo, so it is not pinned.
         cargo install mdbook-linkcheck
     
     - name: Build book

@@ -9,7 +9,7 @@ contract_count: 1
 <!-- CONTRACT_COUNT_START -->1<!-- CONTRACT_COUNT_END -->
 
 [![Deploy Book](https://github.com/paiml/pmat-book/actions/workflows/pages.yml/badge.svg)](https://github.com/paiml/pmat-book/actions/workflows/pages.yml)
-[![Test Examples](https://github.com/paiml/pmat-book/actions/workflows/test.yml/badge.svg)](https://github.com/paiml/pmat-book/actions/workflows/test.yml)
+[![Gate: build and tests](https://github.com/paiml/pmat-book/actions/workflows/gate.yml/badge.svg?branch=main&event=push)](https://github.com/paiml/pmat-book/actions/workflows/gate.yml?query=branch%3Amain)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **Official comprehensive documentation for PMAT**
@@ -44,8 +44,9 @@ make build
 ```
 
 (`.github/workflows/pages.yml` builds and deploys the book on every push to `main`;
-`.github/workflows/test.yml` builds it again, plus the flag/command-verification suite, on every
-push and pull request to `main`.) Everything else above is illustration.
+`.github/workflows/gate.yml` builds it again on every push and pull request to `main` and runs
+`.github/workflows/test.yml`, which holds the flag/command-verification suite.) Everything else
+above is illustration.
 
 ## Contributing
 

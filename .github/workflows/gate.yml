@@ -7,15 +7,17 @@
 # and so does an empty `needs:` list, because a gate over zero checks is a
 # green over nothing.
 #
-# Which checks it needs: only the ones that have passed on main. On 83b1217
-# (2026-10-14):
-#   book-build    mdbook build. Green on 8 of 8 recent main pushes (pages.yml).
-#   link check    19 broken links. Never green. #58.
-#   mdbook test   fails. Never wired.
-#   test.yml      140 of 140 runs failed. #53, #56.
-# The gate leaves out a check that has never passed. Such a check needs three
-# green nights on main before it can join. To add one: put its job in this
-# file and add its id to `gate.needs`.
+# Which checks it needs:
+#   book-build    mdbook build, below.
+#   test          every job of test.yml: documented-commands, the three pmat
+#                 builds, the 3 x 8 chapter cells, dogfood-pmat and build-book.
+#                 documented-flags-deep runs weekly or by hand, not on a PR.
+#                 A failed or cancelled job in there fails `test`. A job that
+#                 only an `if:` skips does not, so give a blocking job no `if:`
+#                 that can skip it.
+# Not in the gate: link check (19 broken links, #58) and mdbook test (fails).
+# To add a check: put its job in test.yml, or here with its id in `gate.needs`.
+# It needs three green nights on main first.
 name: gate
 
 on:
@@ -30,7 +32,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: gate-${{ github.event.pull_request.number || github.ref }}
+  # Only a newer push to the same PR cancels a run. Runs on main all finish.
+  group: gate-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -68,6 +71,13 @@ jobs:
           echo "book-build: ${pages} HTML page(s)"
           [ "$pages" -gt 1 ] || { echo "::error::mdbook build wrote ${pages} HTML page(s); expected the whole book"; exit 1; }
 
+  test:
+    name: test
+    uses: ./.github/workflows/test.yml
+    permissions:
+      contents: read
+      pull-requests: write # dogfood-pmat posts its report on the PR
+
   gate:
     name: gate
     runs-on: ubuntu-latest
@@ -75,7 +85,7 @@ jobs:
     # always(): the gate must report when a needed job fails or is cancelled.
     # Without it the gate is skipped, and the required check is left unset.
     if: always()
-    needs: [book-build]
+    needs: [book-build, test]
     steps:
       - name: Every needed job succeeded, and there is at least one
         env:

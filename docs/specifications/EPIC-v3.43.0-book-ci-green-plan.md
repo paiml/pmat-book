@@ -23,7 +23,7 @@ steps, and is green on main, so a tag can be cut from measured evidence.
 1. Open issues labelled `must-carry` on milestone v3.43.0: zero. Everything else
    open on the milestone moves to v3.44.0 (if E2 cites it) or to `backlog`.
 2. pmat tag v3.43.0 exists on paiml/paiml-mcp-agent-toolkit.
-3. On exactly the commit to be tagged: `pages.yml` (mdbook build), `test.yml`
+3. On exactly the commit to be tagged: `pages.yml` (mdbook build), `gate.yml` (runs `test.yml`)
    and `pmat-dogfood.yml` are green. The book publishes no crate, so there is no
    crates.io step; the Pages deploy is the publish.
 4. The cut happens on `release/v3.43.0`; the tag goes on that branch and the
