@@ -54,7 +54,7 @@ eqq '.jobs.build-book.needs | join(",")' test-ubuntu,test-macos,test-windows,dog
 eqq '.jobs."test-examples"' null "$T_YML" >/dev/null 2>&1; res "no test-examples job id left"
 row "no continue-on-error anywhere" eval '! grep -q "continue-on-error" "$T_YML" "$F_YML"'
 row "no || true anywhere" eval '! grep -q "|| true" "$T_YML" "$F_YML"'
-eqq '.on | keys | join(",")' push,pull_request,workflow_dispatch,schedule "$T_YML" >/dev/null 2>&1; res "test.yml triggers unchanged (push, pull_request, dispatch, schedule)"
+eqq '.on | keys | join(",")' workflow_call,workflow_dispatch,schedule "$T_YML" >/dev/null 2>&1; res "test.yml triggers: called by gate.yml, dispatch, schedule"
 
 eqq '.on | keys | join(",")' schedule,workflow_dispatch "$F_YML" >/dev/null 2>&1; res "fresh: triggers are schedule + dispatch only"
 eqq '.permissions | length' 0 "$F_YML" >/dev/null 2>&1; res "fresh: top-level permissions empty"
