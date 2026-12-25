@@ -155,11 +155,11 @@ else
 fi
 
 echo "=== Test 6: Integration Test Suite ==="
-# ch23: integration exits 0 by reporting that it found nothing to run. Only that message counts.
+# ch23: without tests/integration.rs, integration exits 5 and says so (since 3.75.1). Only that counts.
 rc=0; INT_OUTPUT=$(timeout 120 pmat test integration 2>&1) || rc=$?
-if [ $rc -eq 0 ] && echo "$INT_OUTPUT" | grep -q "No separate integration test file found"
+if [ $rc -eq 5 ] && echo "$INT_OUTPUT" | grep -q "so no integration test was run"
 then
-    test_pass "Integration suite runs; it reports no integration test file (nothing executed)"
+    test_pass "Integration suite refuses to pass with no integration test file (nothing executed)"
 else
     pmat_fail "Integration test suite runs (pmat test integration exit $rc)"
 fi
@@ -177,7 +177,7 @@ echo "=== Test 8: Test Output Format ==="
 # -o/--output writes plain text, not JSON (ch23 "The Real Options").
 rm -f results.json
 rc=0; timeout 120 pmat test integration -o results.json >/dev/null 2>&1 || rc=$?
-if [ $rc -eq 0 ] && [ -s results.json ] && grep -q "Performance Test Results" results.json
+if [ $rc -eq 5 ] && grep -q "Performance Test Results" results.json && grep -q "Status: FAILED" results.json
 then
     test_pass "Results written to file as plain text (-o)"
 else
