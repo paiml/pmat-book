@@ -426,7 +426,7 @@ the capability does not exist in pmat 3.32.0 in any form.
 | `system_diagnostics` | `pmat diagnose` on the CLI |
 | `cache_management` | `pmat cache stats` on the CLI |
 | `configuration_manager` | `pmat config --show` on the CLI |
-| `health_monitor` | nothing — there is no health tool and no health endpoint |
+| `health_monitor` | nothing — there is no health tool; `pmat serve` has `GET /healthz` |
 | `background_daemon` | nothing — `pmat agent` is not in the shipped build |
 
 ## Transports: what is real

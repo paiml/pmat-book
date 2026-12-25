@@ -1,7 +1,7 @@
 # Chapter 18: The MCP HTTP Server and Roadmap Management
 
 <!-- DOC_STATUS_START -->
-**Chapter Status**: ✅ Rewritten against pmat 3.32.0; tool count re-measured on pmat 3.47.0 (20) — every example below was executed
+**Chapter Status**: ✅ Rewritten against pmat 3.32.0; tool count re-measured on pmat 3.75.1 (21) — every example below was executed
 
 | Status | Count | Examples |
 |--------|-------|----------|
@@ -69,9 +69,9 @@ fit the page; nothing else is changed:
 
 ```
 pmat MCP (streamable HTTP) listening on http://127.0.0.1:8791/
-  endpoint: the ROOT path — `/mcp` and `/health` are 404, there is no health endpoint
+  endpoint: the ROOT path — `/mcp` is 404; readiness probe: GET /healthz, no token
   auth: Bearer, from PMAT_MCP_HTTP_TOKEN; unauthenticated requests get 401
-  tools: 20 (identical to the stdio surface)
+  tools: 21 (identical to the stdio surface)
 
 Register this server with Claude Code (copy-paste):
 
@@ -79,13 +79,16 @@ Register this server with Claude Code (copy-paste):
     http://127.0.0.1:8791/ --header "Authorization: Bearer <token>"
 
   (already registered? `claude mcp remove pmat -s user` first — add refuses to replace)
+
+Hand-rolling requests? The streamable transport needs `Accept: application/json, text/event-stream`
+on every RPC call; without it the server answers 406 and `curl -f` prints nothing.
 ```
 
 Four properties of this endpoint are not guessable, and the binary says so itself:
 
 1. **MCP is served at the ROOT path.** `POST /` is 200. `/mcp` is 404.
-2. **There is no health endpoint.** `/health` is 404, so it cannot be a readiness
-   probe. Poll the root with a real RPC instead.
+2. **The health endpoint is `GET /healthz`.** It needs no token and says only that
+   the process is serving. `/health` is 404.
 3. **Auth is mandatory.** `PMAT_MCP_HTTP_TOKEN` must be at least 16 characters or the
    server refuses to start. Unauthenticated requests get 401. On a loopback bind with
    the variable unset, the server generates a token and prints it; that token dies
@@ -101,6 +104,7 @@ Against a live server on port 8791, with a valid bearer token and the correct
 | Path | GET | POST |
 |------|-----|------|
 | `/` | 405 | **200** |
+| `/healthz` | 200 | 405 |
 | `/health` | 404 | 404 |
 | `/analyze` | 404 | 404 |
 | `/context` | 404 | 404 |
@@ -111,7 +115,8 @@ Against a live server on port 8791, with a valid bearer token and the correct
 | `/mcp` | 404 | 404 |
 
 Every path the previous edition of this chapter documented is in the 404 column.
-There is exactly one endpoint, it is `/`, and it only answers POST.
+The MCP endpoint is `/`, and it only answers POST. The one other path is the
+health endpoint, `/healthz`.
 
 Two more measurements on the same server:
 
@@ -119,6 +124,7 @@ Two more measurements on the same server:
 |---------|--------|
 | `POST /` with no `Authorization` header | 401 |
 | `POST /` with no `Accept` header | 406 |
+| `GET /healthz` with no `Authorization` header | 200 |
 
 ### A real call
 
@@ -136,7 +142,7 @@ Executed response (truncated at 400 bytes):
 {"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"quality_gate","description":"Run the `pmat quality-gate --checks all` suite (complexity, dead code, SATD, entropy, security, duplicates, coverage, documentation sections, provability) plus a TDG score against the given paths. Any check a path could not answer is named in `not_measured` and, with its reason, in `checks.not_run`.","inputSchema":{"t
 ```
 
-The 20 tools served here are the same 20 the stdio server serves — one `build_server`
+The 21 tools served here are the same 21 the stdio server serves — one `build_server`
 builds both, so the two surfaces cannot drift. The tool list and each tool's arguments
 are in [Chapter 15](ch15-00-mcp-tools.md) and
 [Chapter 3.4](ch03-04-mcp-transports.md).

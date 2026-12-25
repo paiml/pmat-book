@@ -536,7 +536,7 @@ curl -s -X POST http://127.0.0.1:8823/ \
 ```
 
 ```json
-{"jsonrpc":"2.0","error":{"code":-32003,"message":"Authentication failed: Internal error: missing Authorization header"},"id":null}
+{"jsonrpc":"2.0","error":{"code":-32003,"message":"Authentication failed: the credentials were rejected"},"id":null}
 ```
 
 ### Wrong token — 401
@@ -550,11 +550,12 @@ curl -s -X POST http://127.0.0.1:8823/ \
 ```
 
 ```json
-{"jsonrpc":"2.0","error":{"code":-32003,"message":"Authentication failed: Internal error: invalid bearer token"},"id":null}
+{"jsonrpc":"2.0","error":{"code":-32003,"message":"Authentication failed: the credentials were rejected"},"id":null}
 ```
 
-Both are HTTP **401** with JSON-RPC code `-32003`, and the two messages tell you
-which mistake you made.
+Both are HTTP **401** with JSON-RPC code `-32003` and the same message: since pmat
+3.75.1 the server does not say which of the two it was. Older releases named it
+(`missing Authorization header`, `invalid bearer token`).
 
 ### Right server, wrong path — 404
 
@@ -577,8 +578,16 @@ done
 /api/v1  HTTP 404
 ```
 
-There is **no health endpoint**. To check liveness, POST a real `initialize` to
-`/` and look for a 200 — or watch for the listening banner on startup.
+The health endpoint is `GET /healthz`, not `/health`. It needs no token and says
+only that the process is serving (pmat 3.47.0 answered it with 404):
+
+```bash
+curl -s -w ' HTTP %{http_code}\n' http://127.0.0.1:8823/healthz
+```
+
+```
+ok HTTP 200
+```
 
 ### A 400 is never an authentication problem
 
@@ -611,7 +620,7 @@ PMAT_MCP_HTTP_TOKEN='pmat-mcp-demo-token-0123456789' pmat serve --transport http
 ```
 
 ```
-Error: starting the streamable-HTTP MCP server failed: Transport error: IO error: Address already in use (os error 98)
+Error: binding 127.0.0.1:8823 failed: Address already in use (os error 98)
 ```
 
 Exit code **1** — including when the thing already holding the port is your own
@@ -639,7 +648,7 @@ PMAT_MCP_HTTP_TOKEN='pmat-mcp-demo-token-0123456789' pmat serve --transport web-
 ```
 error: pmat serve --transport websocket is not yet implemented
   requested: transport=websocket host=127.0.0.1 port=8899
-hint: `--transport http` works — build with `--features mcp-http` and set PMAT_MCP_HTTP_TOKEN
+hint: `pmat serve --transport http` serves MCP over HTTP (feature `mcp-http`, on by default)
 hint: use stdio MCP today — `MCP_VERSION=1 pmat` (serves the analysis tools over stdio)
 hint: follow KAIZEN-0191 for the HTTP/WebSocket/SSE wiring
 ```
@@ -647,8 +656,7 @@ hint: follow KAIZEN-0191 for the HTTP/WebSocket/SSE wiring
 Exit code **2**, and the same for `http-sse`, `both` and `all`. The refusal
 names the transport, the host and the port it was asked for — it fails at
 startup instead of printing a success banner and binding nothing, which is what
-these flags used to do. (The first hint is vestigial: `mcp-http` has been a
-default feature since 3.32.0, so there is nothing to rebuild.)
+these flags used to do.
 
 `stdio` is not a value of `--transport` at all:
 
@@ -665,10 +673,9 @@ For more information, try '--help'.
 
 Exit code **2**, from the argument parser. For stdio, use `--mode mcp`.
 
-One more piece of `--help` text to read sceptically: `--transport http` is
-described there as "HTTP transport (REST API)". It is not a REST API. It is MCP
-JSON-RPC over streamable HTTP, at the root path, and nothing on the server
-answers a `GET`.
+`--help` calls `http` the "Streamable-HTTP MCP endpoint at the ROOT path". It is
+not a REST API. It is MCP JSON-RPC over streamable HTTP, and the one `GET` it
+serves without a token is the health endpoint, `/healthz`.
 
 ## Choosing a Surface
 
@@ -694,8 +701,8 @@ the entire security model.
 | Client gets 401 after a restart | no `PMAT_MCP_HTTP_TOKEN` set, so each run minted a new one | pin one: `export PMAT_MCP_HTTP_TOKEN=$(pmat mcp token)` |
 | `Address already in use (os error 98)` | port taken, often by your own earlier run | `--port` something else, or stop the other server |
 | HTTP 406 | missing `Accept: application/json, text/event-stream` | add the header |
-| HTTP 401, `missing Authorization header` | no credentials | add `Authorization: Bearer $PMAT_MCP_HTTP_TOKEN` |
-| HTTP 401, `invalid bearer token` | wrong token | make the header match the server's env var |
+| HTTP 401, you sent no `Authorization` header | no credentials | add `Authorization: Bearer $PMAT_MCP_HTTP_TOKEN` |
+| HTTP 401, you sent a header | wrong token | make the header match the server's env var |
 | HTTP 404 | you posted to `/mcp`, `/health` or `/api/v1` | post to `/` |
 | HTTP 400 | malformed JSON-RPC body | fix the body — this is not an auth error |
 | Empty response, `curl` exits 22 | `curl -f` swallowed a 4xx | drop `-f`, or add `-w '%{http_code}'` |

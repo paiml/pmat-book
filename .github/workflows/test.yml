@@ -16,9 +16,9 @@ permissions:
 
 env:
   # Single source of the pmat under test in test.yml (read by pmat-pin-freshness.yml).
-  # 3.47.0 was crates.io max_stable_version when pinned (2026-12-09); update
+  # 3.75.1 was crates.io max_stable_version when pinned (2026-12-25); update
   # scripts/documented-flags.baseline alongside any bump here.
-  PMAT_VERSION: "3.47.0"
+  PMAT_VERSION: "3.75.1"
 
 jobs:
   documented-commands:

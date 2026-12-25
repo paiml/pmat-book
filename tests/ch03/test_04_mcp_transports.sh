@@ -349,7 +349,7 @@ else
 
     # Failure mode: no Authorization header -> 401
     CODE=$(curl -s -m 20 -o "$TEST_DIR/no-auth.json" -w '%{http_code}' -X POST "$URL" "${HDRS[@]}" -d "$INIT")
-    if [ "$CODE" = "401" ] && grep -q "missing Authorization header" "$TEST_DIR/no-auth.json"; then
+    if [ "$CODE" = "401" ] && grep -q "the credentials were rejected" "$TEST_DIR/no-auth.json"; then
         test_pass "HTTP: an unauthenticated request gets 401"
     else
         test_fail "HTTP: unauthenticated request returned $CODE"
@@ -359,7 +359,7 @@ else
     # Failure mode: wrong token -> 401
     CODE=$(curl -s -m 20 -o "$TEST_DIR/bad-auth.json" -w '%{http_code}' -X POST "$URL" \
         -H "Authorization: Bearer wrong-token-but-long-enough-xxxx" "${HDRS[@]}" -d "$INIT")
-    if [ "$CODE" = "401" ] && grep -q "invalid bearer token" "$TEST_DIR/bad-auth.json"; then
+    if [ "$CODE" = "401" ] && grep -q "the credentials were rejected" "$TEST_DIR/bad-auth.json"; then
         test_pass "HTTP: a wrong bearer token gets 401"
     else
         test_fail "HTTP: wrong bearer token returned $CODE"
