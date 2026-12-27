@@ -148,7 +148,7 @@ async fn start_http_sse_server(addr: String, _cors: bool) -> Result<()> {
 Reading the banners and the `--help` text together, the planned surface appears to be:
 
 * **`GET /health`** — liveness probe. Returns `200 OK` with server info (version, build, uptime).
-* **`/api/v1/*`** — the REST prefix for the analysis API. The banner does not detail sub-routes; the existing MCP tool names (`analyze_complexity`, `analyze_satd`, `analyze_dead_code`, `quality_gate`, `scaffold_project`, etc.) are the natural candidates for `POST /api/v1/analyze/complexity`, `POST /api/v1/quality-gate`, and so on, with JSON request bodies mirroring the MCP `arguments` objects.
+* **`/api/v1/*`** — the REST prefix for the analysis API. The banner does not detail sub-routes; the existing MCP tool names (`analyze_complexity`, `analyze_satd`, `analyze_dead_code`, `quality_gate`, `context_summary`, etc.) are the natural candidates for `POST /api/v1/analyze/complexity`, `POST /api/v1/quality-gate`, and so on, with JSON request bodies mirroring the MCP `arguments` objects.
 * **`GET /sse`** and **`POST /message`** — an HTTP-SSE transport for MCP, with `/message` carrying JSON-RPC requests and `/sse` streaming responses.
 * **`ws://host:port`** — a WebSocket upgrade endpoint running the same JSON-RPC 2.0 MCP protocol as stdio mode, but over a persistent connection.
 * **Hybrid** — HTTP REST on the root and WebSocket upgrade on the same port.

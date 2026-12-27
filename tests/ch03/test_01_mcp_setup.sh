@@ -38,8 +38,6 @@ test_skip() {
 }
 
 cleanup() {
-    # Kill any running PMAT MCP server
-    pkill -f "pmat.*mcp.*serve" 2>/dev/null || true
     # Clean up test directory
     rm -rf "$TEST_DIR"
 }

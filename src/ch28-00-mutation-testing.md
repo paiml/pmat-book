@@ -1,43 +1,9 @@
 # Chapter 28: Mutation Testing
 
-> **⚠️ Superseded, as of pmat 3.32.0 (2026-08-25). The `mutate` subcommand is
-> not in the binary `cargo install pmat` builds.**
->
-> Unlike some other chapters in this part of the book, this one documented
-> something that was genuinely real. `pmat mutate` shipped in **2.174.0**
-> (2025-10-27), gained colour-coded output and `--failures-only` in **2.175.0**,
-> and gained a `--use-cargo-mutants` backend in **2.181.0**. The flags this
-> chapter listed were correct.
->
-> What happened is a build change, not a deletion:
->
-> - **2.200.0** — the subcommand was put behind a Cargo feature
->   (`#[cfg(feature = "mutation-testing")]`), which at that point was still on
->   by default.
-> - **2.205.0** — the default feature set was cut down to `core-languages`
->   (`# Phase 2 Build Performance (Issue #89): Minimal defaults for fast builds`
->   in `server/Cargo.toml`), and
->   `mutation-testing` was not in it. From that release onward, the binary a
->   normal install produces has no `mutate` subcommand at all. It is not listed
->   in `pmat --help`, and invoking it prints `error: unrecognized subcommand`.
->   In 3.32.0 the default set is
->   `["core-languages", "viz", "http-client", "standard-deps", "mcp-http"]`.
->
-> The source is still there and still gated, so the flags below remain accurate
-> *for a build that enables the feature*. This book cannot verify such a build
-> and does not present one as working.
->
-> There is a second reason not to reach for it even if you build it. pmat's own
-> CHANGELOG for 3.32.0 records that `pmat mutate` and the `mutants` CI job
-> **have never reported a caught-or-missed count** — the `min_mutation_score_pct
-> = 80.0` in its `.pmat-metrics.toml` "names a quantity nobody has ever
-> measured", and both `continue-on-error` flags are still set. A mutation score
-> that has never been observed is not a gate.
->
-> **If you want mutation testing today, use `cargo mutants`**, which is the tool
-> pmat's own `--use-cargo-mutants` flag delegated to. It is documented below,
-> with output captured from a real run. Everything else in this chapter is
-> historical record.
+> **Changed in 3.76.0.** `pmat mutate` and the Cargo feature `mutation-testing`
+> are gone. The command was missing in every installed copy since 2.205.0, and no run
+> of it ever gave a count of caught and missed mutants. Use
+> [`cargo mutants`](https://mutants.rs), as shown below.
 
 ## What Mutation Testing Answers
 
@@ -264,56 +230,6 @@ things. Run them in that order:
 
 The first two are free enough to run on every commit; reach for the third on
 changed code only.
-
-## Historical Record: the `mutate` Subcommand
-
-For readers who bookmarked this chapter, this is what the command was, as it
-stood in 2.175.0–2.204.0. **It is not available in a default 3.32.0 build.**
-
-The subcommand was removed from the default binary, so `pmat mutate` no longer
-runs and must not be used. For mutation testing today, see the
-`cargo mutants` section above. The invocation was `pmat mutate --target <PATH>`,
-and its arguments — still present in the gated source as `MutateArgs` — were:
-
-| Flag | Meaning |
-|------|---------|
-| `-t, --target <PATH>` | file or directory to mutate (required) |
-| `-l, --language <LANG>` | `rust`, `python`, `typescript`, `go`, `cpp` |
-| `--timeout <SECS>` | per-mutant timeout (default 30) |
-| `-j, --jobs <N>` | parallel workers |
-| `-f, --output-format <FMT>` | `text` (default), `json`, `markdown` |
-| `-o, --output <FILE>` | write to a file instead of stdout |
-| `--threshold <SCORE>` | fail if the mutation score is below this |
-| `--failures-only` | show only survived mutants, compile errors and timeouts |
-| `--use-cargo-mutants` | delegate to `cargo-mutants` for Rust |
-
-Its distinguishing claim was AST-based mutation without recompiling per mutant,
-across five languages — which is why it is worth recording rather than
-forgetting. But see the caveat in the banner: no run of it, in pmat's own CI or
-anywhere else, has ever produced a published caught/missed count, so the
-mutation scores this chapter used to print as example output were illustrative,
-not measured.
-
-To get a binary that contains it you would have to build with the feature
-enabled rather than installing the published default:
-
-```
-cargo install pmat --features mutation-testing
-```
-
-That command is recorded for completeness. This book has not verified that such
-a build succeeds against 3.32.0, and the feature is not exercised by pmat's
-default CI.
-
-## Summary
-
-| The old chapter said | pmat 3.32.0 |
-|----------------------|-------------|
-| `pmat mutate` (old command) | Removed from the default binary since 2.205.0; use `cargo mutants` (see above) |
-| AST mutation across 5 languages | Source still exists, gated behind `mutation-testing` |
-| Example mutation scores (83.3% killed, …) | Illustrative; never a measured run |
-| `--threshold 80.0` fails the build | Behind the same gate; pmat's own threshold has never been measured |
-| Mutation testing is the gold standard | Still true — use `cargo mutants` |
 
 ## Related Chapters
 

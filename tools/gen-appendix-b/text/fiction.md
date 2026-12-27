@@ -36,7 +36,7 @@ no secret scanner. That capability was never built; it was only ever written dow
 | `pmat webhook` / `pmat notify slack` | `error: unrecognized subcommand` | nothing — `pmat` sends no notifications |
 | `pmat pipeline validate` | `error: unrecognized subcommand` | `pmat ci-local` |
 | `pmat plugin list` (and `install`, `update`) | `error: unrecognized subcommand` | nothing — there is no plugin system |
-| `pmat ai analyze` (and `suggest`, `refactor`, `review`) | `error: unrecognized subcommand` | `pmat refactor auto`, `pmat prompt generate`, `pmat oracle fix` |
+| `pmat ai analyze` (and `suggest`, `refactor`, `review`) | `error: unrecognized subcommand` | `pmat analyze complexity`, `pmat prompt generate`, `pmat oracle status` |
 | `pmat info` | `error: unrecognized subcommand` | `pmat diagnose --format json` |
 | `pmat doctor` | works — it is an **alias** of `pmat diagnose` | `pmat diagnose` |
 | `pmat check` | works — it is an **alias** of `pmat quality-gate` | `pmat quality-gate` |

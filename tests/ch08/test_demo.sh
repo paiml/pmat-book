@@ -360,7 +360,7 @@ echo ""
 echo "Test 4: Demo with debug mode"
 
 if [ "$MOCK_MODE" = false ]; then
-    demo_gate_check "Debug demo reports the feature gate (default build)" -p . --cli --debug --debug-output=debug-report.json
+    demo_gate_check "Debug demo reports the feature gate (default build)" -p . --cli --debug
 
 else
     cat > demo_debug.txt << 'EOF'
@@ -483,103 +483,6 @@ Project Structure:
 Quality Grade: A- (Excellent for learning)
 EOF
     test_skip "Mock repository demo completed"
-fi
-
-# Test 7: Demo with MCP protocol
-echo ""
-echo "Test 7: Demo with MCP protocol"
-
-if [ "$MOCK_MODE" = false ]; then
-    demo_gate_check "MCP protocol demo reports the feature gate (default build)" -p . --protocol=mcp --cli
-
-else
-    cat > mcp_demo.txt << 'EOF'
-🔌 PMAT MCP Protocol Demo
-=========================
-
-MCP Server: pmat-analysis-server
-Protocol Version: 2024-11-05
-Transport: stdio
-
-🛠️  Available Tools:
-   • analyze_repository
-   • generate_context  
-   • quality_gate_check
-   • tdg_analysis
-   • scaffold_project
-
-📋 Available Prompts:
-   • code_review_prompt
-   • refactoring_suggestions
-   • architecture_analysis
-   • quality_improvement
-
-🎯 Demo Analysis (via MCP):
-   Repository: /tmp/demo-project
-   
-   Tool Call: analyze_repository
-   Parameters: {"path": "/tmp/demo-project", "include_tests": true}
-   
-   Result: {
-     "files": 4,
-     "complexity": {"average": 4.2, "max": 8},
-     "quality_score": 78,
-     "recommendations": ["Remove unused code", "Add error handling"]
-   }
-
-✅ MCP Demo Complete - Tools working correctly!
-EOF
-    test_skip "Mock MCP protocol demo completed"
-fi
-
-# Test 8: Demo with performance metrics and visualization
-echo ""
-echo "Test 8: Demo with performance metrics"
-
-if [ "$MOCK_MODE" = false ]; then
-    demo_gate_check "Performance demo reports the feature gate (default build)" -p . --cli --format=table --target-nodes=10
-
-else
-    cat > perf_demo.txt << 'EOF'
-⚡ PMAT Performance Demo
-========================
-
-Project: /tmp/demo-project
-Target Nodes: 10 (complexity reduction enabled)
-
-⏱️  Analysis Performance:
-   File Discovery: 12ms
-   Parsing: 156ms
-   Complexity Analysis: 234ms
-   Dead Code Detection: 89ms
-   Architecture Analysis: 145ms
-   Report Generation: 67ms
-   
-   Total Time: 703ms
-   Lines/sec: 124
-   Files/sec: 5.7
-
-📊 Analysis Results (Table Format):
-
-┌─────────────────┬───────────┬────────────┬──────────────┐
-│ File            │ Lines     │ Complexity │ Issues       │
-├─────────────────┼───────────┼────────────┼──────────────┤
-│ src/main.rs     │ 42        │ 6.2        │ 2 SATD       │
-│ src/lib.rs      │ 45        │ 3.8        │ 1 dead code  │
-│ tests/*.rs      │ 23        │ 2.1        │ 0            │
-│ README.md       │ 12        │ N/A        │ 0            │
-└─────────────────┴───────────┴────────────┴──────────────┘
-
-🎯 Performance Insights:
-   • Efficient analysis pipeline
-   • Graph reduction successful (10 nodes)
-   • Memory usage: 4.2MB peak
-   • CPU utilization: 23%
-
-✅ Performance demo complete - System optimized!
-EOF
-    test_skip "Mock performance demo completed"
-    test_skip "Performance metrics included"
 fi
 
 # Cleanup

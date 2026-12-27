@@ -60,7 +60,7 @@ Actual output, captured from `pmat 3.14.0` (one response per line, shown across 
   {"name":"analyze_deep_context","inputSchema":{"type":"object","properties":{}}},
   {"name":"quality_gate","inputSchema":{"type":"object","properties":{}}},
   {"name":"analyze_big_o","inputSchema":{"type":"object","properties":{}}},
-  {"name":"scaffold_project","inputSchema":{"type":"object","properties":{}}}
+  {"name":"context_summary","inputSchema":{"type":"object","properties":{}}}
 ]}}
 ```
 
@@ -107,7 +107,7 @@ Repeating this for each tool yields the table below. Fifteen of the sixteen tool
 | `generate_context` | `paths` | array of string | Light-weight context. |
 | `quality_gate` | `paths` | array of string | Runs the default gate set. |
 | `quality_proxy` | `paths` | array of string | Proxy metrics. |
-| `scaffold_project` | `paths` | array of string | Treats path as output dir. |
+| `context_summary` | `paths` | array of string | The files or folders to count. |
 | `git_operation` | `path` | string (singular) | The only tool that takes `path`, not `paths`. |
 | `refactor.start` | `paths` | array of string | Starts a refactor session. |
 | `refactor.nextIteration` | `paths` | array of string | Advances the session. |
@@ -144,7 +144,7 @@ The long version lives in Chapter 15 (Complete MCP Tools Reference). The short v
 * **`generate_context`** — lighter context pass without full AST. For prompts that need breadth over depth.
 * **`quality_gate`** — runs the default gate set (tdg, complexity, satd, dead-code). Returns pass/fail plus per-check evidence.
 * **`quality_proxy`** — proxy metrics when full analysis is expensive. Used by Claude Code pre-tool hooks.
-* **`scaffold_project`** — project scaffolding from a template (maps to `pmat scaffold`).
+* **`context_summary`** — counts the files and lines of the paths. Up to 3.75.3 its name was `scaffold_project`.
 * **`git_operation`** — git metadata queries (churn, blame aggregation). The singular `path` tool.
 * **`refactor.start` / `refactor.nextIteration` / `refactor.getState` / `refactor.stop`** — stateful refactor session lifecycle. Claude Code calls `start`, streams iterations, polls state, and calls `stop` when a plan is accepted.
 * **`pdmt_deterministic_todos`** — deterministic, content-hash-keyed TODO generation. Stable across re-runs so a TODO does not move when code is reformatted.

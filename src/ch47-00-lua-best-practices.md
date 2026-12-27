@@ -694,7 +694,7 @@ Informational check that recognizes and reports Lua OOP patterns for TDG awarene
 
 ## Mutation Testing Support
 
-`pmat mutate` was removed from the default binary (see [Chapter 28](ch28-00-mutation-testing.md)), so there is no `pmat` command to run for Lua mutation testing. The notes below describe the Lua support the removed subcommand carried; they are historical and do not run with a default `pmat` build.
+`pmat mutate` was removed (see [Chapter 28](ch28-00-mutation-testing.md)), so there is no `pmat` command to run for Lua mutation testing. The notes below describe the Lua support the removed subcommand carried; they are historical and do not run with a default `pmat` build.
 
 The Lua mutation adapter (`LuaAdapter`) carried:
 - **AST-based operators**: Arithmetic, relational, conditional, unary replacement

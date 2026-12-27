@@ -1,7 +1,7 @@
 # Appendix B: Command Reference
 
 > **This appendix is generated from the binary, not written by hand.**
-> Every command path below was read out of `pmat 3.47.0`'s own `--help` output and
+> Every command path below was read out of `pmat 3.75.3`'s own `--help` output and
 > then re-checked by running `pmat <path> --help` and requiring exit status 0.
 > Nothing in the tables is transcribed from memory. Regenerate it with:
 >
@@ -9,7 +9,7 @@
 > cargo run -q --release --manifest-path tools/gen-appendix-b/Cargo.toml > src/appendix-b-commands.md
 > ```
 >
-> **If you bookmarked this page before 2026-11-27, what you read here was wrong.**
+> **If you bookmarked this page before 2026-12-27, what you read here was wrong.**
 > Earlier editions listed 31 top-level commands that `pmat` has never had —
 > `pmat architecture`, `pmat rules`, `pmat clippy`, `pmat status`, `pmat scan`,
 > `pmat dashboard` and more. Of the 150 command paths that edition printed, 73 did
@@ -17,7 +17,7 @@
 > [Commands earlier editions listed that do not exist](#commands-earlier-editions-listed-that-do-not-exist),
 > with the real replacement where there is one.
 
-`pmat 3.47.0` exposes **70 top-level commands** and **206 subcommands**.
+`pmat 3.75.3` exposes **74 top-level commands** and **207 subcommands**.
 
 ## How to read this appendix
 
@@ -51,20 +51,21 @@
 | Command | Aliases | Subcommands | What it does |
 |---------|---------|-------------|--------------|
 | `pmat generate` | `gen`, `g` | — | Generate a single template |
-| `pmat scaffold` | `sc` | [11](#pmat-scaffold) | Scaffold complete project or agent |
+| `pmat scaffold` | `sc` | [10](#pmat-scaffold) | Scaffold complete project or agent |
 | `pmat list` | `ls` | — | List available templates |
 | `pmat search` | `find`, `s` | — | Search templates |
 | `pmat validate` | — | — | Validate template parameters |
 | `pmat context` | `ctx`, `ast` | — | Generate project context (AST analysis) |
+| `pmat index` | — | — | Build the function index, or publish it as the repository's shared base |
 | `pmat query` | `q`, `search-code` | — | Semantic code search with quality annotations (RAG-powered) |
-| `pmat analyze` | `a`, `an` | [35](#pmat-analyze) | Analyze code metrics and patterns |
-| `pmat qdd` | `qd` | [3](#pmat-qdd) | Quality-Driven Development (QDD) tool for creating and refactoring code with guaranteed quality |
-| `pmat demo` | `d`, `show` | — | ⚠ [NOT AVAILABLE in the default build] Interactive demo — needs --features demo |
+| `pmat analyze` | `a`, `an` | [36](#pmat-analyze) | Analyze code metrics and patterns |
+| `pmat qdd` | `qd` | [2](#pmat-qdd) | Quality-Driven Development (QDD) tool for creating and refactoring code with guaranteed quality |
+| `pmat demo` | `d`, `show` | — | ⚠ [NOT AVAILABLE in the default build] Show what `pmat` measures in a project — needs --features demo |
 | `pmat validate-docs` | `docs`, `doc` | — | Validate documentation links |
 | `pmat validate-readme` | `readme`, `hallucination` | — | Validate README/documentation for factual accuracy and hallucinations |
 | `pmat red-team` | `rt`, `hallucination-detect` | [1](#pmat-red-team) | Red Team Mode: Automated hallucination detection for commits and code |
 | `pmat org` | `organization` | [2](#pmat-org) | ⚠ [NOT AVAILABLE in the default build] Organizational intelligence — needs --features org-intelligence |
-| `pmat mcp` | — | [3](#pmat-mcp) | Connect `pmat` to an MCP client: every transport, in one place |
+| `pmat mcp` | — | [4](#pmat-mcp) | Connect `pmat` to an MCP client: every transport, in one place |
 | `pmat agy` | `antigravity` | [1](#pmat-agy) | Google Anti-Gravity customizations translator |
 | `pmat init` | `bootstrap` | — | Bootstrap an agent-ready workspace: quality hook, MCP registration, skill and root rules file |
 | `pmat prompt` | `p` | [9](#pmat-prompt) | AI prompt generation (defect-aware, ticket-based, spec-based) |
@@ -82,7 +83,7 @@
 | `pmat diagnose` | `diag`, `doctor` | — | Run self-diagnostics to verify all features are working |
 | `pmat verify` | `preflight`, `vfy` | — | Pre-flight verification for autonomous agents: run the CI-faithful gate set (format, complexity, satd, clippy, tests) fail-fast before committing |
 | `pmat enforce` | `enf` | [1](#pmat-enforce) | Enforce extreme quality standards using state machine |
-| `pmat refactor` | `ref`, `rf` | [6](#pmat-refactor) | Refactor code with real-time analysis or interactive mode |
+| `pmat refactor` | `ref`, `rf` | [1](#pmat-refactor) | Find and remove leftover files (`refactor docs`); refactoring itself is [NOT IMPLEMENTED] |
 | `pmat roadmap` | `road`, `rm` | [9](#pmat-roadmap) | Roadmap management with PDMT todos and quality gates |
 | `pmat test` | — | — | Performance testing per SPECIFICATION.md Section 30 |
 | `pmat memory` | — | [5](#pmat-memory) | Memory management and optimization |
@@ -100,22 +101,25 @@
 | `pmat embed` | `emb` | [3](#pmat-embed) | Manage semantic search embeddings for code search |
 | `pmat semantic` | `sem`, `find-code` | [2](#pmat-semantic) | Semantic code search using embeddings |
 | `pmat debug` | `dbg` | [2](#pmat-debug) | Time-travel debugging commands for execution traces |
-| `pmat work` | `w` | [25](#pmat-work) | Unified GitHub/YAML workflow management |
+| `pmat parity` | — | [3](#pmat-parity) | Parity: record the original, replay, gate (GH-1947) |
+| `pmat work` | `w` | [26](#pmat-work) | Unified GitHub/YAML workflow management |
 | `pmat falsify` | `falsify-spec` | — | Falsify claims in a work item, spec, or ticket against the codebase |
 | `pmat qa-work` | `qa`, `quality` | [7](#pmat-qa-work) | QA validation after work completion with Toyota Way quality gates |
 | `pmat five-whys` | `why`, `debug-whys` | — | Five Whys root cause analysis (Toyota Way methodology) This is the ONLY acceptable debugging method per CLAUDE.md policy |
-| `pmat oracle` | `fix`, `pdca` | [3](#pmat-oracle) | PMAT Oracle - PDCA loop for automated quality improvement (Toyota Way) Converges ANY Rust project toward perfect quality using CITL signals |
+| `pmat oracle` | `fix`, `pdca` | [2](#pmat-oracle) | PMAT Oracle - counts what rustc, clippy and cargo test report, against quality targets |
 | `pmat perfection-score` | `perfection`, `perfect`, `ps` | — | Unified 200-point Perfection Score (master-plan-`pmat`-work-system.md) Aggregates TDG, Repo Score, Rust Score, Coverage, Mutation, Docs, Performance |
 | `pmat explain` | `explain-check`, `what-is` | — | Explain what a check, metric, or grade means |
 | `pmat spec` | `specification` | [7](#pmat-spec) | Specification management and validation |
 | `pmat ci-local` | `ci`, `local-ci` | — | Run local CI simulation (quality gates, clippy, tests, cross-compilation) |
-| `pmat comply` | `compliance` | [20](#pmat-comply) | PMAT compliance checking and migration system (runs check by default) |
-| `pmat kaizen` | `improve` | — | Autonomous continuous improvement (Toyota Way Kaizen) Scans, fixes, commits, and files GitHub issues for remaining findings |
+| `pmat comply` | `compliance` | [23](#pmat-comply) | PMAT compliance checking and migration system (runs check by default) |
+| `pmat kaizen` | `improve` | — | Autonomous continuous improvement (Toyota Way Kaizen) Scans, fixes, commits, and files GitHub issues for remaining findings. Your own uncommitted changes are neither … |
 | `pmat project-diag` | `pdiag`, `proj-diag` | — | Rust project diagnostics (20 checks across 5 categories) |
 | `pmat test-discovery` | `test-fix`, `fix-tests` | [6](#pmat-test-discovery) | Systematic test discovery and fixing |
 | `pmat test-stability` | `test-flaky`, `flaky` | — | Detect flaky and timeout-sensitive tests |
 | `pmat localize` | `fault`, `fl` | — | Fault localization using Spectrum-Based Fault Localization (SBFL) Identify suspicious code locations based on test coverage data |
 | `pmat extract` | `ext` | — | Extract function boundaries from a single file (tree-sitter, no index) |
+| `pmat review` | — | — | Machine review of a PR diff: exit 0 pass, 1 blocked, 2 not measured (#2176) |
+| `pmat showcase` | — | — | Sovereign repository showcase: deterministic receipt, graph viz, RAG, WASM, pv, MCP parity (#2631) |
 | `pmat split` | `sp` | — | Analyze and suggest semantic file splits using Louvain community detection |
 | `pmat cuda-tdg` | `gpu-tdg`, `simd-tdg` | [8](#pmat-cuda-tdg) | CUDA-SIMD Technical Debt Gradient (100-point Popper falsification scoring) Analyzes CUDA PTX, SIMD (AVX2/AVX-512/NEON), and WGPU code for defects Integrates Toyota … |
 | `pmat sql` | — | — | Direct SQL access to the function index database |
@@ -132,6 +136,7 @@ These run directly. The Path column is the form this command accepts a target pa
 | `pmat search` | — | `<QUERY>` |
 | `pmat validate` | — | `<URI>` |
 | `pmat context` | `--project-path` | — |
+| `pmat index` | `--project-path` | — |
 | `pmat query` | `--path` | `[QUERY]` |
 | `pmat demo` | `--path` | — |
 | `pmat validate-docs` | — | — |
@@ -166,6 +171,8 @@ These run directly. The Path column is the form this command accepts a target pa
 | `pmat test-stability` | `--path` | — |
 | `pmat localize` | — | — |
 | `pmat extract` | — | — |
+| `pmat review` | — | — |
+| `pmat showcase` | `[PATH]` (positional) | — |
 | `pmat split` | `[FILE]` (positional) | — |
 | `pmat sql` | `--path` | `[QUERY]` |
 
@@ -188,10 +195,9 @@ Scaffold complete project or agent
 | `pmat scaffold agent` | — | — | Scaffold a deterministic MCP agent |
 | `pmat scaffold wasm` | — | — | Scaffold a WebAssembly project |
 | `pmat scaffold list-templates` | — | — | List available agent templates |
-| `pmat scaffold validate-template` | — | `<PATH>` (positional) | Validate an agent template |
 | `pmat scaffold list-subagents` | — | — | List available Claude Code sub-agents |
 | `pmat scaffold create-subagent` | — | — | Create a specific Claude Code sub-agent |
-| `pmat scaffold create-all-subagents` | — | — | Create all MVP Claude Code sub-agents |
+| `pmat scaffold create-all-subagents` | — | — | Create all Claude Code sub-agents |
 | `pmat scaffold validate-subagent` | — | — | Validate a sub-agent definition file |
 | `pmat scaffold show-tool-mapping` | — | — | Show MCP tool mapping for sub-agents |
 | `pmat scaffold export-tool-mapping` | — | — | Export MCP tool mapping as JSON |
@@ -236,6 +242,7 @@ Analyze code metrics and patterns
 | `pmat analyze clippy` | — | `--path` | Automated clippy fixes with confidence-based filtering |
 | `pmat analyze entropy` | — | `--path` | Analyze pattern entropy for actionable quality improvements |
 | `pmat analyze wasm` | — | — | ⚠ [NOT AVAILABLE in the default build] Analyze WebAssembly modules — needs --features wasm-ast |
+| `pmat analyze deep-wasm` | — | — | Deep WASM pipeline inspection (binary-only in default builds; full Rust/Ruchy → WASM → JS with --features deep-wasm) |
 | `pmat analyze cluster` | — | — | Cluster code by semantic similarity |
 | `pmat analyze topics` | — | — | Extract semantic topics from codebase |
 | `pmat analyze models` | `model`, `mlops` | `--path` | Analyze ML model files (GGUF, APR, SafeTensors) |
@@ -249,7 +256,6 @@ Quality-Driven Development (QDD) tool for creating and refactoring code with gua
 | Subcommand | Aliases | Path | What it does |
 |------------|---------|------|--------------|
 | `pmat qdd create` | — | — | Create high-quality code from specification |
-| `pmat qdd refactor` | — | — | Refactor existing code to meet quality standards |
 | `pmat qdd validate` | — | `--path` | Validate code against quality standards |
 
 <a id="pmat-red-team"></a>
@@ -282,6 +288,7 @@ Connect `pmat` to an MCP client: every transport, in one place
 | Subcommand | Aliases | Path | What it does |
 |------------|---------|------|--------------|
 | `pmat mcp manifest` | — | — | Manage the MCP manifest file |
+| `pmat mcp config` | — | — | Print ready-to-paste MCP client configuration JSON for an agentic coding harness |
 | `pmat mcp connect` | `info`, `setup` | — | Print how to connect `pmat` to an MCP client — every transport, in one place |
 | `pmat mcp token` | — | — | Print a fresh conforming bearer token and nothing else |
 
@@ -327,15 +334,10 @@ Enforce extreme quality standards using state machine
 
 ### `pmat refactor` (aliases: `ref` `rf`)
 
-Refactor code with real-time analysis or interactive mode
+Find and remove leftover files (`refactor docs`); refactoring itself is [NOT IMPLEMENTED]
 
 | Subcommand | Aliases | Path | What it does |
 |------------|---------|------|--------------|
-| `pmat refactor serve` | — | — | Run refactor server mode for batch processing |
-| `pmat refactor interactive` | — | `--project-path` | Run interactive refactoring mode |
-| `pmat refactor status` | — | — | Show current refactoring status |
-| `pmat refactor resume` | — | — | Resume refactoring from checkpoint |
-| `pmat refactor auto` | — | `--project-path` | AI-powered automated refactoring to achieve RIGID extreme quality standards |
 | `pmat refactor docs` | — | `--project-path` | AI-assisted documentation cleanup and refactoring |
 
 <a id="pmat-roadmap"></a>
@@ -451,7 +453,7 @@ Pre-commit hook management and installation
 |------------|---------|------|--------------|
 | `pmat hooks init` | — | — | Initialize pre-commit hooks (alias for install) |
 | `pmat hooks install` | — | — | Install or update pre-commit hooks |
-| `pmat hooks uninstall` | — | — | Remove PMAT-managed hooks |
+| `pmat hooks uninstall` | — | — | Remove PMAT-managed hooks, also those of --tdg-enforcement |
 | `pmat hooks status` | — | — | Show hook installation status |
 | `pmat hooks verify` | — | — | Verify hooks work with current configuration |
 | `pmat hooks refresh` | — | — | Regenerate hooks from current configuration |
@@ -492,6 +494,18 @@ Time-travel debugging commands for execution traces
 | `pmat debug serve` | `srv`, `server` | — | [NOT IMPLEMENTED] DAP (Debug Adapter Protocol) server — exits with an error |
 | `pmat debug replay` | `play`, `view` | — | [NOT IMPLEMENTED] Replay an execution recording — exits with an error |
 
+<a id="pmat-parity"></a>
+
+### `pmat parity`
+
+Parity: record the original, replay, gate (GH-1947)
+
+| Subcommand | Aliases | Path | What it does |
+|------------|---------|------|--------------|
+| `pmat parity record` | — | — | Run the ORIGINAL (after `--`) per case, twice, and store the stable cases as JSONL |
+| `pmat parity replay` | — | — | Replay a corpus against an implementation (after `--`); prints matched N/M |
+| `pmat parity gate` | — | — | Gate: refuse on a literal in source, a missing or edited case, or a dropped count |
+
 <a id="pmat-work"></a>
 
 ### `pmat work` (aliases: `w`)
@@ -523,7 +537,8 @@ Unified GitHub/YAML workflow management
 | `pmat work validate` | `check`, `lint`, `v` | `--path` | Validate roadmap.yaml syntax and content (Part B: UX Improvements) |
 | `pmat work migrate` | `fix`, `m` | `--path` | Auto-fix common roadmap.yaml issues (Part B: UX Improvements) |
 | `pmat work list-statuses` | `values`, `statuses` | — | List all valid status values with descriptions |
-| `pmat work score` | `sc`, `quality-score` | `--path` | Score a work contract (DBC spec 5-dimension quality + lint) |
+| `pmat work score` | `sc`, `quality-score` | `--path` | Score a work contract (DBC spec 5-dimension quality + lint), or with `--issue N` the text of a GitHub ticket against the fixed 0-100 rubric (FLOW-OWNER-001: exit 0 at 70 … |
+| `pmat work findings` | — | `--path` | List ticket findings for a repository (FLOW-OWNER-001): score under the pass mark, already fixed, duplicate, stale path, idle, unparented, finished epic, oversized … |
 | `pmat work codebase-score` | `cbs`, `portfolio` | `--path` | Aggregate quality score across all work contracts (DBC spec §14.6) |
 
 <a id="pmat-qa-work"></a>
@@ -546,11 +561,10 @@ QA validation after work completion with Toyota Way quality gates
 
 ### `pmat oracle` (aliases: `fix` `pdca`)
 
-PMAT Oracle - PDCA loop for automated quality improvement (Toyota Way) Converges ANY Rust project toward perfect quality using CITL signals
+PMAT Oracle - counts what rustc, clippy and cargo test report, against quality targets
 
 | Subcommand | Aliases | Path | What it does |
 |------------|---------|------|--------------|
-| `pmat oracle fix` | `f`, `run` | `--path` | Run PDCA fix loop to converge toward perfect project quality Uses CITL (Compiler-In-The-Loop) signals from rustc, clippy, cargo test |
 | `pmat oracle status` | `s` | `--path` | Show current project quality status against convergence targets |
 | `pmat oracle single` | — | `--path` | Run a single PDCA iteration (for CI/CD integration) |
 
@@ -566,7 +580,7 @@ Specification management and validation
 | `pmat spec comply` | `fix`, `c` | — | Auto-fix spec issues to meet 95-point threshold (S-003) |
 | `pmat spec create` | `new`, `n` | — | Create new specification from template |
 | `pmat spec list` | `ls`, `l` | `--path` | List all specifications with their scores |
-| `pmat spec sync` | `sy`, `link` | — | Sync specs with roadmap (bidirectional ticket linking) |
+| `pmat spec sync` | `sy`, `link` | — | Write the specs that name a ticket into the roadmap, and list those that name none |
 | `pmat spec drift` | `orphans`, `unlinked` | — | Report specs without roadmap links (drift detection) |
 | `pmat spec review` | — | `--path` | Validate a spec review and stage it (goal-mode.md §6.3, CB-2111) |
 
@@ -580,11 +594,11 @@ PMAT compliance checking and migration system (runs check by default)
 |------------|---------|------|--------------|
 | `pmat comply check` | `status` | `--path` | Check project compliance with current PMAT version |
 | `pmat comply migrate` | — | `--path` | Migrate project to latest PMAT standards |
-| `pmat comply upgrade` | — | `--path` | Upgrade project to a specific quality enforcement style (e.g., Popperian) |
+| `pmat comply upgrade` | — | `--path` | Upgrade project to a specific quality enforcement style (e.g., Popperian): save the current state as the baseline and install the hooks of `pmat comply enforce` |
 | `pmat comply diff` | — | `--path` | Show changelog since project's PMAT version |
 | `pmat comply update` | — | `--path` | Update hooks and configs to latest versions |
 | `pmat comply init` | — | `--path` | Initialize .`pmat`/project.toml with current version |
-| `pmat comply enforce` | `install`, `hooks` | `--path` | Install git hooks for mandatory work tracking (W-006) Blocks commits without active tickets per master-plan-`pmat`-work-system.md |
+| `pmat comply enforce` | `install`, `hooks` | `--path` | Install git hooks for mandatory work tracking (W-006) Blocks commits without active tickets per master-plan-`pmat`-work-system.md Hooks that PMAT did not write are kept |
 | `pmat comply report` | — | `--path` | Generate compliance report (W-009) |
 | `pmat comply ledger` | — | `--path` | CB-2100: generate the comply enforcement ledger |
 | `pmat comply ratchet` | — | `--path` | CB-2102: check the ratchet baselines, or lower them |
@@ -598,6 +612,9 @@ PMAT compliance checking and migration system (runs check by default)
 | `pmat comply asset-validate` | `av` | `--path` | Validate non-code asset layout contracts (README, Dockerfile, SVG, etc.) Runs CB-1320..1326 checks on a specific asset or all assets |
 | `pmat comply cross-crate` | `cc`, `xc` | `--path` | Cross-crate duplication detection (CC-001 through CC-005) Detects copy-paste duplication, API divergence, and churn correlation across workspace crates |
 | `pmat comply github` | — | `--path` | Judge a GitHub repository against the GHC-001 rules (R1-R6, R4d, R6b) |
+| `pmat comply loop` | — | — | Validate a recurring agent loop directory against its `loop.toml` contract (LC01..LC10, GH #2065) |
+| `pmat comply harness` | — | — | Validate an agent harness directory against its `harness.toml` contract (HC01..HC12, GH #2066) |
+| `pmat comply mine` | — | — | Mine historical fix commits into OIP-compatible YAML and Tarantula gap reports (GH #2507) |
 
 <a id="pmat-test-discovery"></a>
 
@@ -646,25 +663,25 @@ Cross-repo dependency coordination for the sovereign AI stack
 
 ## Verified examples
 
-Each block below was **executed** against `pmat 3.47.0` on 2026-11-27, in a two-file Rust
+Each block below was **executed** against `pmat 3.75.3` on 2026-12-27, in a two-file Rust
 fixture, and the exit status recorded. Output is trimmed for length; nothing else is
 edited.
 
 ```bash
 pmat --version
-# pmat 3.32.0                                                     exit 0
+# pmat 3.75.3                                                     exit 0
 ```
 
 ```bash
 pmat analyze complexity --path .
-# ✅ Successfully analyzed 1 file(s)
-#   Files analyzed: 1
+# ✅ Successfully analyzed 2 file(s)
+#   Files analyzed: 2
 #   Total functions: 3                                            exit 0
 ```
 
 ```bash
 pmat analyze satd --path .
-# Found 1 SATD violations in 1 files (analysed 1 of 1 file(s) walked)   exit 0
+# Found 1 SATD violations in 1 files (analysed 2 of 2 file(s) walked)   exit 0
 ```
 
 ```bash
@@ -675,12 +692,12 @@ pmat analyze dead-code --path .
 
 ```bash
 pmat analyze tdg -p . --format table
-#   Average Score: 99.5/100 (A+)                                  exit 0
+#   Average Score: 99.8/100 (A+)                                  exit 0
 ```
 
 ```bash
 pmat tdg .
-#   Overall Score: 99.5/100 (A+)                                  exit 0
+#   Overall Score: 99.8/100 (A+)                                  exit 0
 ```
 
 ```bash
@@ -691,7 +708,7 @@ pmat quality-gate -p . --checks complexity
 
 ```bash
 pmat analyze dag --target-nodes 10
-# 📊 full-dependency: rendered 4 nodes and 0 edges
+# 📊 full-dependency: rendered 6 nodes and 0 edges
 # graph TD                                                        exit 0
 ```
 
@@ -726,7 +743,7 @@ Check the Path column in the tables above before typing a path.
 ## Commands earlier editions listed that do not exist
 
 Every row here was printed as a working command by this appendix before
-2026-11-27. None of them resolve against `pmat 3.47.0`. The middle column is what the
+2026-12-27. None of them resolve against `pmat 3.75.3`. The middle column is what the
 binary actually does when you type it; the right column is the nearest real command,
 verified to resolve.
 
@@ -734,7 +751,7 @@ Where the right column says **nothing** — there is no equivalent. `pmat` has n
 system, no webhook manager, no notification sender, no team/retrospective features and
 no secret scanner. That capability was never built; it was only ever written down.
 
-| Documented command (fiction) | What really happens | Real command in pmat 3.47.0 |
+| Documented command (fiction) | What really happens | Real command in pmat 3.75.3 |
 |------------------------------|---------------------|---------------------------|
 | `pmat status` | `error: unrecognized subcommand` | `pmat diagnose`, or `pmat score --path .` |
 | `pmat scan` | `error: unrecognized subcommand` | `pmat analyze comprehensive --path .` |
@@ -760,7 +777,7 @@ no secret scanner. That capability was never built; it was only ever written dow
 | `pmat webhook` / `pmat notify slack` | `error: unrecognized subcommand` | nothing — `pmat` sends no notifications |
 | `pmat pipeline validate` | `error: unrecognized subcommand` | `pmat ci-local` |
 | `pmat plugin list` (and `install`, `update`) | `error: unrecognized subcommand` | nothing — there is no plugin system |
-| `pmat ai analyze` (and `suggest`, `refactor`, `review`) | `error: unrecognized subcommand` | `pmat refactor auto`, `pmat prompt generate`, `pmat oracle fix` |
+| `pmat ai analyze` (and `suggest`, `refactor`, `review`) | `error: unrecognized subcommand` | `pmat analyze complexity`, `pmat prompt generate`, `pmat oracle status` |
 | `pmat info` | `error: unrecognized subcommand` | `pmat diagnose --format json` |
 | `pmat doctor` | works — it is an **alias** of `pmat diagnose` | `pmat diagnose` |
 | `pmat check` | works — it is an **alias** of `pmat quality-gate` | `pmat quality-gate` |
@@ -795,7 +812,7 @@ These are accepted by every command (from `pmat --help`):
 
 ## Environment variables
 
-Only variables that `pmat 3.47.0` itself declares in `--help` (as `[env: NAME=]`) or
+Only variables that `pmat 3.75.3` itself declares in `--help` (as `[env: NAME=]`) or
 prints from `pmat mcp connect` are listed. Earlier editions of this appendix listed
 eight variables — `PMAT_CONFIG_PATH`, `PMAT_PROFILE`, `PMAT_MAX_THREADS`,
 `PMAT_MEMORY_LIMIT`, `PMAT_API_TOKEN`, `PMAT_DEBUG`, `PMAT_LOG_LEVEL` and
@@ -813,15 +830,19 @@ here as a source-level detail rather than a supported interface.
 
 ## Exit codes
 
-Measured, not documented by the tool. Earlier editions of this appendix listed ten
-codes (3 = analysis failure, 4 = quality gate failure, 5 = security violation, 20 =
-license error, …); `pmat` emits none of them.
+Earlier editions of this appendix listed ten codes (3 = analysis failure, 4 = quality
+gate failure, 20 = license error, …) that `pmat` does not have. These are the ones it
+has. A few commands give 2 a meaning of their own, such as `pmat review` with "not
+measured": read their `--help`.
 
 | Code | Meaning | Example that produces it |
 |------|---------|--------------------------|
 | 0 | Success — including an analysis that *found* problems but was not asked to fail on them | `pmat analyze satd --path .` |
 | 1 | The command ran and failed: a gate tripped, a target could not be analysed, a subprocess died | `pmat analyze satd --path . --fail-on-violation`, `pmat analyze complexity --path /nonexistent` |
 | 2 | Usage error from the argument parser — unknown subcommand, unknown flag, unexpected positional | `pmat analyze .`, `pmat repo-score .` |
+| 5 | Not measured: a check of the command broke or had nothing to read, so there is no verdict | a check of `pmat quality-gate` that panics |
+| 124 | `pmat query` took longer than its time limit | a query on a very large repository |
+| 137 | `pmat query` needed more memory than its limit | the same |
 
 A `--fail-on-*` style flag is what turns a finding into exit 1; without one, most
 analysis commands report and exit 0. Do not build CI on "pmat exited 0 therefore the
@@ -831,5 +852,5 @@ code is clean" — check the flag list for the command you are running.
 
 - [Chapter 5: The Analyze Command Suite](ch05-00-analyze-suite.md) — `pmat analyze` with worked examples
 - [Chapter 3.4: MCP Transports](ch03-04-mcp-transports.md) — the verified MCP surface
-- [Chapter 15: Complete MCP Tools Reference](ch15-00-mcp-tools.md) — the 19 MCP tools, read out of the server
+- [Chapter 15: Complete MCP Tools Reference](ch15-00-mcp-tools.md) — the 21 MCP tools, read out of the server
 - `pmat <command> --help` — always the authority; this appendix is generated from it

@@ -92,31 +92,6 @@ else
     pmat_fail "Agent template listing available"
 fi
 
-echo "=== Test 4: Validate Agent Template ==="
-# Create a test agent template
-cat > test-agent.yaml << 'EOF'
-name: test-agent
-version: 1.0.0
-description: Test agent for validation
-tools:
-  - name: analyze
-    description: Analyze code
-    parameters:
-      - name: path
-        type: string
-        required: true
-EOF
-
-# There is no format for template files. 3.75.1 says so and exits 2; before, every file was "valid".
-VALIDATE_OUTPUT=$(pmat scaffold validate-template test-agent.yaml 2>&1) && VALIDATE_RC=0 || VALIDATE_RC=$?
-if [ "$VALIDATE_RC" -eq 2 ] && echo "$VALIDATE_OUTPUT" | grep -q "there is no format for template files yet"; then
-    test_pass "validate-template refuses (chapter 21 documents this)"
-elif [ "$VALIDATE_RC" -eq 0 ] && echo "$VALIDATE_OUTPUT" | grep -q "Template is valid"; then
-    test_skip "validate-template calls every file valid before 3.75.1"
-else
-    pmat_fail "validate-template: exit code $VALIDATE_RC"
-fi
-
 echo "=== Test 5: Scaffold with Custom Configuration ==="
 cat > scaffold-config.toml << 'EOF'
 [project]

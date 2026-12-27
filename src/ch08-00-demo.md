@@ -1,55 +1,31 @@
-# Chapter 8: Interactive Demo and Reporting
+# Chapter 8: Demo
 
 <!-- DOC_STATUS_START -->
-**Chapter Status**: ⚠️ The command exists but cannot run in a `cargo install pmat` build
+**Chapter Status**: ✅ Works in a build with the `demo` feature
 
 | Status | Count | Examples |
 |--------|-------|----------|
-| ✅ Working | 0 | — |
-| ⚠️ Not Implemented | 6 | Every `pmat demo` invocation exits 1 in the default build |
+| ✅ Working | 4 | `pmat demo --cli`, the web page, `--format json`, the refusal of the default build |
+| ⚠️ Not Implemented | 0 | — |
 | ❌ Broken | 0 | — |
 | 📋 Planned | 0 | — |
 
-*Last updated: 2026-11-27*
-*PMAT version: pmat 3.44.0 (default build; the `demo` feature is not compiled in)*
+*Last updated: 2026-12-27*
+*PMAT version: pmat 3.76.0*
 <!-- DOC_STATUS_END -->
 
-> **⚠️ Historical, as of pmat 3.32.0 (2026-08-25). `pmat demo` does not run in
-> the build you get from `cargo install pmat`.**
->
-> This chapter described `pmat 2.213.1` and presented 55 working examples. All 55
-> fail against 3.32.0, for two independent reasons:
->
-> - **`pmat demo` takes no positional path.** Forty of the examples were written
->   as `pmat demo .`; clap rejects that with "unexpected argument found" and
->   exits 2. The path goes in `-p` / `--path`.
-> - **The demo is behind a non-default Cargo feature.** Even with the path
->   corrected, every invocation — `--cli`, `--protocol mcp`, the web server, all
->   of them — exits 1 with `Error: Demo feature not enabled. Build with
->   --features demo`. `pmat demo --help` still prints, which is why this chapter
->   passes the book's command-existence gate while none of it works.
->
-> **The dashboards, JSON payloads and tables the old chapter pasted cannot be
-> reproduced from an installed pmat.** They have been removed rather than
-> reprinted as if verified. What remains is the invocation form, the real error,
-> and where to go instead.
->
-> For code analysis with output you can actually get today, read
-> [Chapter 5](ch05-00-analyze-suite.md) (`pmat analyze`) and
-> [Chapter 9](ch09-00-report.md) (`pmat report`).
+`pmat demo` shows the measurements of a project, as a web page or as a printed
+report. It runs six checks through the same functions as the MCP tools. Each one
+comes with its time and with the command that tells you more.
 
-## What `pmat demo` Was For
+**Before 3.76.0 the demo showed made-up numbers**, such as 25 files and a test
+coverage of 0.85 for every project
+([#2795](https://github.com/paiml/paiml-mcp-agent-toolkit/issues/2795)). Do not
+trust a page from an older version.
 
-`pmat demo` bundles pmat's analyses into a presentation: a CLI summary, an
-interactive web dashboard, or a scripted walk through the MCP tool surface. It
-exists to show what `pmat` can do without asking the viewer to learn the
-subcommands first.
+## Install it
 
-It is a demonstration harness, not an analysis command. Nothing it reports is
-unavailable from `pmat analyze` and `pmat report`, which is why shipping it
-behind a feature flag costs installed users nothing but this chapter.
-
-## Verified: What Happens When You Run It
+`cargo install pmat` gives you a build without the demo:
 
 ```bash
 pmat demo -p . --cli
@@ -59,103 +35,105 @@ pmat demo -p . --cli
 Error: Demo feature not enabled. Build with --features demo
 ```
 
-Exit code 1. The same for every mode:
-
-```bash
-pmat demo -p . --cli -f json
-pmat demo --repo gh:owner/repository
-pmat demo --url https://github.com/owner/repository.git
-```
-
-```
-Error: Demo feature not enabled. Build with --features demo
-```
-
-The help text is candid about it — `pmat demo --help` opens with:
-
-> `cargo install pmat` produces a build in which every demo mode (including
-> `--cli`) exits 1 with "Demo feature not enabled", so all the flags below are
-> inert.
-
-## Enabling It
-
-The `demo` feature does exist in the published crate. `cargo add --dry-run pmat
---features demo` resolves cleanly against pmat 3.32.0 (76 activated features
-rather than the default 69), so this is the supported route:
+The exit code is 1. This build has it:
 
 ```bash
 cargo install pmat --features demo
 ```
 
-That build has not been exercised for this chapter, and no output from it is
-reproduced here. If you build it and the behaviour differs from the flag
-reference below, the flag reference is what `--help` printed, not what the demo
-did.
-
-## Flag Reference
-
-These are the flags `pmat demo --help` lists in 3.32.0. They all parse; none of
-them does anything in the default build. **The path is `-p`, never positional.**
-
-| Flag | Meaning |
-|------|---------|
-| `-p, --path <PATH>` | Repository path (defaults to current directory) |
-| `--repo <REPO>` | Repository to analyze — GitHub URL, local path, or `gh:owner/repo` |
-| `--url <URL>` | Remote repository URL to clone and analyze |
-| `-f, --format <FORMAT>` | `table` (default), `json`, `yaml`, `markdown`, `csv`, `summary`, `text`, `plain`, `junit` |
-| `--protocol <PROTOCOL>` | `cli`, `http` (default), `mcp`, `all` |
-| `--cli` | CLI output mode instead of the web dashboard |
-| `--show-api` | Show API introspection information |
-| `--port <PORT>` | Port for the demo server (default: random) |
-| `--no-browser` | Skip opening a browser (web mode only) |
-| `--target-nodes <N>` | Target node count for graph reduction (default: 15) |
-| `--centrality-threshold <F>` | Minimum betweenness centrality for graph reduction (default: 0.1) |
-| `--merge-threshold <N>` | Component size threshold for merging (default: 3) |
-| `--skip-vendor` / `--no-skip-vendor` | Vendor file handling (skipping is the default) |
-| `--max-line-length <N>` | Line length above which a file is treated as unparseable |
-| `--debug` / `--debug-output <PATH>` | Detailed file classification logs, optionally to a JSON file |
-
-Correct invocation forms, for when you have a build that supports them:
+## Print the report
 
 ```bash
 pmat demo -p . --cli
-pmat demo -p . --cli -f json
-pmat demo -p . --port 3000 --no-browser
-pmat demo -p . --protocol mcp --show-api
-pmat demo -p . --cli --target-nodes 20 --centrality-threshold 0.2
-pmat demo --repo gh:rust-lang/rustlings --cli
 ```
 
-Each of these exits 1 in the default build. They are printed as *forms*, not as
-worked examples.
+For a project with one file:
 
-## What to Use Instead
+```
+pmat 3.76.0 on /tmp/small
 
-Everything the demo displayed has a first-class command that works in the build
-you already have:
+Technical debt grade (32 ms)
+  Files: 1
+  Score: 90.9
+  Grade: A
+  More: pmat tdg
 
-| Demo feature | Use instead |
+Complexity (21 ms)
+  Files: 1
+  Files that could not be read: 0
+  Function | File | Cyclomatic | Cognitive
+  a | /tmp/small/src/lib.rs | 2 | 1
+  unused | /tmp/small/src/lib.rs | 1 | 0
+  More: pmat analyze complexity
+
+Comments that admit debt (21 ms)
+  Files: 1
+  Comments: 1
+  More: pmat analyze satd
+
+Dead code (18 ms)
+  Files: 1
+  Unused items: 1
+  More: pmat analyze dead-code
+
+Dependency graph (20 ms)
+  Nodes: 3
+  Edges: 0
+  More: pmat analyze dag
+
+Changes (3 ms)
+  Commits in 30 days: 1
+  Changed files: 2
+  File | Commits | Authors
+  Cargo.toml | 1 | 1
+  src/lib.rs | 1 | 1
+  More: pmat analyze churn
+```
+
+A check that fails does not disappear. The report names it, with the reason.
+In a folder without git, for example, that is the check of the changes.
+
+## Get it as JSON
+
+```bash
+pmat demo -p . --cli --format json
+```
+
+`checks` is a list. Each entry has a `title`, the `command`, `duration_ms` and
+either the `result` of the MCP tool or an `error`. `--format yaml` has the same
+structure.
+
+## Open the web page
+
+```bash
+pmat demo -p . --port 3000 --no-browser
+```
+
+The page is at `http://127.0.0.1:3000/`, the same data as JSON at
+`/report.json`. Without `--port`, it takes a free port and prints the address.
+Without `--no-browser`, it opens the page.
+
+## Options
+
+| Option | Meaning |
+|------|---------|
+| `-p, --path <PATH>` | The project. Default: the current folder. The path always needs `-p` |
+| `--repo <REPO>` | A GitHub address, a local path or `gh:owner/repo` |
+| `--url <URL>` | The address of a repository to clone |
+| `--cli` | Print the report instead of showing the page |
+| `-f, --format <FORMAT>` | The format of the printed report, `table` by default |
+| `--port <PORT>` | The port of the page |
+| `--no-browser` | Do not open a browser |
+
+3.76.0 removed the options that did nothing: `--protocol`, `--show-api`,
+`--target-nodes`, `--centrality-threshold`, `--merge-threshold`,
+`--skip-vendor`, `--no-skip-vendor`, `--max-line-length` and `--debug-output`.
+
+## Without the demo
+
+| Part of the demo | Command in every build |
 |--------------|-------------|
-| CLI summary of a project | `pmat analyze complexity`, `pmat analyze satd`, `pmat context` — [Chapter 5](ch05-00-analyze-suite.md) |
-| Consolidated report (JSON/CSV/Markdown) | `pmat report -p . --md` — [Chapter 9](ch09-00-report.md) |
-| Dependency graph visualisation | `pmat analyze dag`, `pmat analyze graph-metrics --export-graphml` — [Chapter 26](ch26-00-graph-statistics.md) |
-| MCP tool walkthrough | `pmat --mode mcp`, or `pmat serve --transport http` — [Chapter 3.4](ch03-04-mcp-transports.md) |
-| Analysing a remote repository | `git clone` it, then point `-p` at the checkout |
-
-`pmat serve` is a real, compiled-in HTTP server, but it serves the **MCP tool
-surface**, not a dashboard. It is not a drop-in replacement for the demo's web
-UI; there is no HTML dashboard in the default build.
-
-## Summary
-
-`pmat demo` is a feature-gated presentation tool. In `cargo install pmat` it
-resolves, prints help, and refuses to run.
-
-Key takeaways:
-- **`-p`, not a positional path.** That alone broke 40 of this chapter's 55
-  examples even before the feature gate.
-- Every mode exits 1 with `Demo feature not enabled` in the default build.
-- `cargo install pmat --features demo` is the documented route; the `demo`
-  feature is real in the published 3.32.0 crate.
-- No demo output is reproduced in this chapter, because none of it can be
-  produced from an installed pmat.
+| Technical debt grade | `pmat tdg .` |
+| Complexity, debt in comments, dead code, graph, changes | `pmat analyze complexity`, `satd`, `dead-code`, `dag`, `churn` — [Chapter 5](ch05-00-analyze-suite.md) |
+| One report about everything | `pmat report -p . --md` — [Chapter 9](ch09-00-report.md) |
+| The MCP tools | `pmat --mode mcp` — [Chapter 3.4](ch03-04-mcp-transports.md) |

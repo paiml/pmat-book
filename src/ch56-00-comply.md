@@ -399,11 +399,11 @@ Classifies project reproducibility following NeurIPS/ICLR standards:
 
 #### CB-302: Golden Trace Drift
 
-For projects using Renacer golden tracing: validates that `renacer.toml` exists and traces are still valid. Skipped if no `renacer.toml` is found.
+For projects using golden traces (`aprender-profile`, formerly Renacer): validates that `renacer.toml` exists and traces are still valid. Skipped if no `renacer.toml` is found.
 
 ```bash
 # Validate traces manually
-renacer validate --all
+aprender-profile validate --baseline golden/ -- ./my-program
 ```
 
 #### CB-303: EDD Compliance
@@ -416,7 +416,12 @@ For projects in the batuta ecosystem: checks for Five Whys debugging patterns, f
 
 #### PAIML Dependencies Workspace
 
-Validates that batuta ecosystem dependencies (trueno, aprender, renacer, etc.) are properly declared with workspace inheritance.
+Validates that batuta ecosystem dependencies (aprender, aprender-compute, pmcp, etc.) are properly declared with workspace inheritance.
+
+#### CB-2164: Old Names of Stack Crates
+
+*New in 3.76.0.* Warns about a dependency, a `cargo install` or a started program whose
+crate has a new name, such as `trueno` for `aprender-compute`. It never blocks.
 
 #### CB-1100: Custom Project Scores
 
