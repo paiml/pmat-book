@@ -7,19 +7,19 @@ edited.
 
 ```bash
 pmat --version
-# pmat 3.32.0                                                     exit 0
+# {version}                                                     exit 0
 ```
 
 ```bash
 pmat analyze complexity --path .
-# ✅ Successfully analyzed 1 file(s)
-#   Files analyzed: 1
+# ✅ Successfully analyzed 2 file(s)
+#   Files analyzed: 2
 #   Total functions: 3                                            exit 0
 ```
 
 ```bash
 pmat analyze satd --path .
-# Found 1 SATD violations in 1 files (analysed 1 of 1 file(s) walked)   exit 0
+# Found 1 SATD violations in 1 files (analysed 2 of 2 file(s) walked)   exit 0
 ```
 
 ```bash
@@ -30,12 +30,12 @@ pmat analyze dead-code --path .
 
 ```bash
 pmat analyze tdg -p . --format table
-#   Average Score: 99.5/100 (A+)                                  exit 0
+#   Average Score: 99.8/100 (A+)                                  exit 0
 ```
 
 ```bash
 pmat tdg .
-#   Overall Score: 99.5/100 (A+)                                  exit 0
+#   Overall Score: 99.8/100 (A+)                                  exit 0
 ```
 
 ```bash
@@ -46,7 +46,7 @@ pmat quality-gate -p . --checks complexity
 
 ```bash
 pmat analyze dag --target-nodes 10
-# 📊 full-dependency: rendered 4 nodes and 0 edges
+# 📊 full-dependency: rendered 6 nodes and 0 edges
 # graph TD                                                        exit 0
 ```
 

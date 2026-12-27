@@ -37,6 +37,11 @@ since_3_75_1() {
     IFS=. read -r major minor patch <<< "$VERSION"
     [ $((major * 1000000 + minor * 1000 + patch)) -ge 3075001 ]
 }
+since_3_76_0() {
+    local major minor patch
+    IFS=. read -r major minor patch <<< "$VERSION"
+    [ $((major * 1000000 + minor * 1000 + patch)) -ge 3076000 ]
+}
 
 TEST_DIR=$(mktemp -d)
 trap 'rm -rf "$TEST_DIR"' EXIT
@@ -104,16 +109,14 @@ if since_3_75_1; then
     else
         test_fail "add.md was replaced"
     fi
-    before=$(cksum deep/src/lib.rs)
-    check "refactor refuses" 2 "is not implemented: deep/src/lib.rs was not read or changed" \
-        pmat qdd refactor --file deep/src/lib.rs
-    if [ "$(cksum deep/src/lib.rs)" = "$before" ]; then
-        test_pass "refactor changes no file"
-    else
-        test_fail "refactor changed deep/src/lib.rs"
-    fi
 else
-    test_skip "the refusal of refactor and the free name for add.md: they exist since 3.75.1, this is $VERSION"
+    test_skip "the free name for add.md exists since 3.75.1, this is $VERSION"
+fi
+
+if since_3_76_0; then
+    check "refactor is gone" 2 "unrecognized subcommand" pmat qdd refactor --file deep/src/lib.rs
+else
+    test_skip "qdd refactor is gone since 3.76.0, this is $VERSION"
 fi
 
 echo ""

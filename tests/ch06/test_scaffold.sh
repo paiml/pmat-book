@@ -134,7 +134,6 @@ if since_3_75_1; then
     check "--features for WebAssembly" 2 "--features" pmat scaffold wasm --name no_wasm --features simd
     check "another framework" 2 "--framework pure-wasm" pmat scaffold wasm --name no_wasm --framework pure-wasm
     absent "nothing was created" no_wasm
-    check "validate-template" 2 "not implemented" pmat scaffold validate-template my_agent/Cargo.toml
 else
     test_skip "options without effect are accepted before 3.75.1"
 fi

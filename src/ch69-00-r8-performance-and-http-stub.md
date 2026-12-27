@@ -137,7 +137,7 @@ A secondary R8 finding: `tools/list` returns exactly 21 MCP tools:
 
 ```
 get_server_info, generate_template, list_templates, validate_template,
-scaffold_project, search_templates, analyze_code_churn, analyze_complexity,
+context_summary, search_templates, analyze_code_churn, analyze_complexity,
 analyze_dag, generate_context, analyze_dead_code, analyze_deep_context,
 analyze_duplicates_vectorized, analyze_graph_metrics_vectorized,
 analyze_name_similarity_vectorized, analyze_symbol_table_vectorized,

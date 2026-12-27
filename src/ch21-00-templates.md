@@ -392,18 +392,6 @@ replaces is kept as `<file>.pmat-backup`. The template `hybrid` needs
 and says so. `-i` / `--interactive` is not available either and exits 2 (up to
 3.75.0 with 1), so pass `-n` and `-t` explicitly.
 
-### Validating an agent template
-
-There is no format for template files yet, so `pmat scaffold validate-template`
-has nothing to check. Up to 3.75.0 it called every existing file a valid
-template. Since 3.75.1 it exits 2:
-
-```
-Error: README.md was not checked: there is no format for template files yet
-`pmat scaffold validate-template` is not implemented;
-`pmat scaffold list-templates` shows the built-in templates
-```
-
 ## Claude Code Sub-Agents
 
 `pmat scaffold` also generates Claude Code sub-agent definitions:
@@ -415,17 +403,19 @@ pmat scaffold list-subagents
 ```
 Available PMAT Sub-Agents
 
-  ✓ MVP complexity-analyst - Expert in cyclomatic and cognitive complexity analysis, suggests refactorings
-    Tools: analyze_complexity, analyze_cognitive_complexity
+  complexity-analyst - Expert in cyclomatic and cognitive complexity analysis, suggests refactorings
+    Tools: analyze_complexity, pmat_get_function
 
-  ✓ MVP mutation-tester - Mutation testing specialist with ML prediction and test improvement suggestions
-    Tools: mutation_test, mutation_predict, equivalent_detector
+  satd-detector - Technical debt identifier tracking TODO, FIXME, and HACK comments
+    Tools: analyze_satd, pmat_query_code
 
-  ✓ MVP satd-detector - Technical debt identifier tracking TODO, FIXME, and HACK comments
-    Tools: analyze_satd, analyze_context
+  dead-code-eliminator - Unused code removal specialist identifying safe-to-delete code
+    Tools: analyze_dead_code, analyze_reachability, pmat_query_code
 
-  ✓ MVP dead-code-eliminator - Unused code removal specialist identifying safe-to-delete code
-    Tools: analyze_dead_code, analyze_imports
+  documentation-enforcer - Generic description detector enforcing documentation quality standards
+    Tools: pmat_query_code, pmat_get_function
+
+Total: 4
 ```
 
 The related subcommands are `create-subagent`, `create-all-subagents`,
@@ -496,7 +486,6 @@ Use `--report-only` (alias `--no-fail`) for the report-and-exit-0 behaviour.
 | `pmat scaffold agent` | — | `-n`, `-t`, `-o`, `-l`, `--force`, `--dry-run` |
 | `pmat scaffold wasm` | — | `-n`, `-o`, `--force` |
 | `pmat scaffold list-templates` | — | — |
-| `pmat scaffold validate-template <PATH>` | template file | — |
 | `pmat scaffold list-subagents` | — | — |
 
 ## Troubleshooting

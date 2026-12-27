@@ -1,22 +1,22 @@
 # Chapter 20: Refactoring with PMAT
 
 <!-- DOC_STATUS_START -->
-**Chapter Status**: ✅ 100% Working (7/7 examples)
+**Chapter Status**: ✅ 100% Working (6/6 examples)
 
 | Status | Count | Examples |
 |--------|-------|----------|
-| ✅ Working | 7 | Run with PMAT 3.75.1 on the sample file below |
-| ⚠️ Not Implemented | 0 | See "Commands that refuse" for what PMAT does not do |
+| ✅ Working | 6 | Run with PMAT 3.76.0 on the sample file below |
+| ⚠️ Not Implemented | 0 | See "Commands that are gone" |
 | ❌ Broken | 0 | Known issues, needs fixing |
 | 📋 Planned | 0 | Future roadmap features |
 
-*Last updated: 2026-12-23*  
-*PMAT version: pmat 3.75.1*
+*Last updated: 2026-12-26*  
+*PMAT version: pmat 3.76.0*
 <!-- DOC_STATUS_END -->
 
 PMAT does not rewrite your functions. It names the ones that are worth rewriting, splits files that are too long, finds leftover files, and checks the result. You, or your coding agent, make the change.
 
-> **Changed in 3.75.1.** Earlier versions of this chapter described an AI engine, interactive sessions, checkpoints and an HTTP server. None of them exists. Up to 3.75.0, `pmat refactor auto`, `serve` and `interactive` printed results that nothing had computed, and exited with 0. They refuse now, see [Commands that refuse](#commands-that-refuse).
+> **Changed in 3.75.1.** Earlier versions of this chapter described an AI engine, interactive sessions, checkpoints and an HTTP server. None of them exists. Up to 3.75.0, `pmat refactor auto`, `serve` and `interactive` printed results that nothing had computed, and exited with 0. Since 3.76.0 they are gone, see [Commands that are gone](#commands-that-are-gone).
 
 ## The Loop
 
@@ -132,37 +132,15 @@ Up to 3.75.0 the report gave only the number of files, not their names.
 
 `pmat refactor docs --auto-remove` deletes them. Since 3.75.1 it always keeps a backup and prints where.
 
-## Check One Markdown File
+## Commands That Are Gone
 
-This is the one part of `pmat refactor auto` that works. It checks the headers, the languages of code blocks and the links to files, and changes nothing:
+PMAT 3.76.0 has only `pmat refactor docs`. These names are unknown commands and exit with 2:
 
-```bash
-pmat refactor auto --file README.md
-```
+- `auto`, `serve`, `interactive`, `status` and `resume`
 
-```text
-📊 Found 0 quality issues in markdown
-No issue found (checked: headers, languages of code blocks, links to files)
-```
+Up to 3.75.0 they printed results that nothing had computed. From 3.75.1 to 3.75.3 they refused, and `refactor auto` with one Markdown file checked its headers and links. Nothing replaces that check.
 
-## Commands That Refuse
-
-Since 3.75.1, these commands exit with 2. They read and change nothing, and name the commands that help instead:
-
-- `pmat refactor auto` without a Markdown file
-- `pmat refactor serve`
-- `pmat refactor interactive`
-- `pmat refactor status`
-- `pmat refactor resume`
-
-```text
-Error: `pmat refactor auto` is not implemented: nothing was read or changed.
-`pmat analyze complexity` names the functions to simplify,
-`pmat analyze satd` finds TODO and FIXME comments, and
-`pmat verify` checks the project after a change.
-```
-
-If a script or a CI job of yours calls one of them, it fails now. Before, it passed without a check. Replace the call with `pmat analyze complexity` or `pmat verify`.
+If a script or a CI job of yours calls one of them, it fails. Replace the call with `pmat analyze complexity` or `pmat verify`.
 
 ## Summary
 

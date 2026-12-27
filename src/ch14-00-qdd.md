@@ -123,13 +123,7 @@ pmat qdd create --name add_numbers --purpose "Add two numbers" \
 
 ## Refactoring
 
-Since 3.75.1, `pmat qdd refactor` exits with 2 and changes nothing:
-
-```text
-Error: `pmat qdd refactor` is not implemented: src/lib.rs was not read or changed.
-`pmat analyze complexity --file src/lib.rs` names the functions to simplify, and
-`pmat qdd validate --path src/lib.rs` checks the file against a quality profile.
-```
+PMAT has no `qdd refactor`. Up to 3.75.0 it replaced a working file with generated text; 3.76.0 removed it.
 
 [Chapter 20](ch20-00-refactor.md) shows how to find the function, change it yourself and check the result:
 

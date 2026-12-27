@@ -121,19 +121,21 @@ Awards bonus points for using the batuta sovereign stack:
 | Crate | Category |
 |-------|----------|
 | `aprender` | ML, statistics, text similarity |
-| `trueno` | SIMD/GPU compute |
-| `trueno-graph` | Graph database, PageRank |
-| `trueno-db` | Columnar storage |
-| `trueno-rag` | RAG pipeline |
-| `trueno-viz` | Terminal visualization |
+| `aprender-compute` (was `trueno`) | SIMD/GPU compute |
+| `aprender-graph` (was `trueno-graph`) | Graph database, PageRank |
+| `aprender-db` (was `trueno-db`) | Columnar storage |
+| `aprender-rag` (was `trueno-rag`) | RAG pipeline |
+| `aprender-viz` (was `trueno-viz`) | Terminal visualization |
 | `trueno-zram-core` | SIMD compression |
 | `pmcp` | MCP protocol SDK |
 | `presentar-core` | TUI framework |
-| `renacer` | Golden tracing |
-| `certeza` | Quality validation |
+| `aprender-profile` (was `renacer`) | Golden tracing |
+| `aprender-verify` (was `certeza`) | Quality validation |
 | `bashrs` | Bash/Makefile linting |
-| `probar` | Property-based testing |
+| `jugar-probar` | Property-based testing |
 | `ruchy` | Ruchy language parser |
+
+The old names still count. Since 3.76.0 `pmat comply check` warns about them (CB-2164).
 
 Each sovereign crate adds +1 to the sovereign bonus, displayed in output:
 ```
@@ -222,9 +224,9 @@ Replace external dependencies with batuta crates when functionality overlaps:
 | External | Sovereign Alternative |
 |----------|----------------------|
 | `nalgebra` | `aprender::primitives` |
-| `petgraph` | `trueno-graph` |
-| `polars` | `trueno-db` |
-| `plotters` | `trueno-viz` |
+| `petgraph` | `aprender-graph` (was `trueno-graph`) |
+| `polars` | `aprender-db` (was `trueno-db`) |
+| `plotters` | `aprender-viz` (was `trueno-viz`) |
 
 ### 4. Audit Regularly
 

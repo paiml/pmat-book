@@ -37,6 +37,11 @@ since_3_75_1() {
     IFS=. read -r major minor patch <<< "$VERSION"
     [ $((major * 1000000 + minor * 1000 + patch)) -ge 3075001 ]
 }
+since_3_76_0() {
+    local major minor patch
+    IFS=. read -r major minor patch <<< "$VERSION"
+    [ $((major * 1000000 + minor * 1000 + patch)) -ge 3076000 ]
+}
 
 TEST_DIR=$(mktemp -d)
 trap 'rm -rf "$TEST_DIR"' EXIT
@@ -104,17 +109,17 @@ else
     test_fail "refactor docs --dry-run deleted a file"
 fi
 
-echo "--- One Markdown file"
-check "refactor auto checks a Markdown file" 0 "Found 0 quality issues in markdown" \
-    pmat refactor auto --file README.md
-
-echo "--- Commands that refuse"
-if since_3_75_1; then
-    for command in auto serve interactive status; do
-        check "refactor $command refuses" 2 "is not implemented: nothing was read or changed" \
-            pmat refactor "$command"
+echo "--- Commands that are gone"
+if since_3_76_0; then
+    for command in auto serve interactive status resume; do
+        check "refactor $command is gone" 2 "unrecognized subcommand" pmat refactor "$command"
     done
-    check "refactor resume refuses" 2 "is not implemented" pmat refactor resume --checkpoint state.json
+else
+    test_skip "refactor auto, serve, interactive, status and resume are gone since 3.76.0, this is $VERSION"
+fi
+
+echo "--- Leftover files"
+if since_3_75_1; then
     check "refactor docs --dry-run names the files" 0 "fix-auth-TEMP.sh" pmat refactor docs --dry-run
     check "refactor docs --auto-remove keeps a backup" 0 ".refactor-docs-backup/" \
         pmat refactor docs --auto-remove

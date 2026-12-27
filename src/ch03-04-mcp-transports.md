@@ -431,7 +431,7 @@ pmat_index_stats
 pmat_query_code
 quality_gate
 quality_proxy
-scaffold_project
+context_summary
 ```
 
 ### Count the tools; do not quote them

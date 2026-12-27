@@ -107,19 +107,19 @@ edited.
 
 ```bash
 pmat --version
-# pmat 3.32.0                                                     exit 0
+# pmat 9.9.9                                                     exit 0
 ```
 
 ```bash
 pmat analyze complexity --path .
-# ✅ Successfully analyzed 1 file(s)
-#   Files analyzed: 1
+# ✅ Successfully analyzed 2 file(s)
+#   Files analyzed: 2
 #   Total functions: 3                                            exit 0
 ```
 
 ```bash
 pmat analyze satd --path .
-# Found 1 SATD violations in 1 files (analysed 1 of 1 file(s) walked)   exit 0
+# Found 1 SATD violations in 1 files (analysed 2 of 2 file(s) walked)   exit 0
 ```
 
 ```bash
@@ -130,12 +130,12 @@ pmat analyze dead-code --path .
 
 ```bash
 pmat analyze tdg -p . --format table
-#   Average Score: 99.5/100 (A+)                                  exit 0
+#   Average Score: 99.8/100 (A+)                                  exit 0
 ```
 
 ```bash
 pmat tdg .
-#   Overall Score: 99.5/100 (A+)                                  exit 0
+#   Overall Score: 99.8/100 (A+)                                  exit 0
 ```
 
 ```bash
@@ -146,7 +146,7 @@ pmat quality-gate -p . --checks complexity
 
 ```bash
 pmat analyze dag --target-nodes 10
-# 📊 full-dependency: rendered 4 nodes and 0 edges
+# 📊 full-dependency: rendered 6 nodes and 0 edges
 # graph TD                                                        exit 0
 ```
 
@@ -215,7 +215,7 @@ no secret scanner. That capability was never built; it was only ever written dow
 | `pmat webhook` / `pmat notify slack` | `error: unrecognized subcommand` | nothing — `pmat` sends no notifications |
 | `pmat pipeline validate` | `error: unrecognized subcommand` | `pmat ci-local` |
 | `pmat plugin list` (and `install`, `update`) | `error: unrecognized subcommand` | nothing — there is no plugin system |
-| `pmat ai analyze` (and `suggest`, `refactor`, `review`) | `error: unrecognized subcommand` | `pmat refactor auto`, `pmat prompt generate`, `pmat oracle fix` |
+| `pmat ai analyze` (and `suggest`, `refactor`, `review`) | `error: unrecognized subcommand` | `pmat analyze complexity`, `pmat prompt generate`, `pmat oracle status` |
 | `pmat info` | `error: unrecognized subcommand` | `pmat diagnose --format json` |
 | `pmat doctor` | works — it is an **alias** of `pmat diagnose` | `pmat diagnose` |
 | `pmat check` | works — it is an **alias** of `pmat quality-gate` | `pmat quality-gate` |
@@ -268,15 +268,19 @@ here as a source-level detail rather than a supported interface.
 
 ## Exit codes
 
-Measured, not documented by the tool. Earlier editions of this appendix listed ten
-codes (3 = analysis failure, 4 = quality gate failure, 5 = security violation, 20 =
-license error, …); `pmat` emits none of them.
+Earlier editions of this appendix listed ten codes (3 = analysis failure, 4 = quality
+gate failure, 20 = license error, …) that `pmat` does not have. These are the ones it
+has. A few commands give 2 a meaning of their own, such as `pmat review` with "not
+measured": read their `--help`.
 
 | Code | Meaning | Example that produces it |
 |------|---------|--------------------------|
 | 0 | Success — including an analysis that *found* problems but was not asked to fail on them | `pmat analyze satd --path .` |
 | 1 | The command ran and failed: a gate tripped, a target could not be analysed, a subprocess died | `pmat analyze satd --path . --fail-on-violation`, `pmat analyze complexity --path /nonexistent` |
 | 2 | Usage error from the argument parser — unknown subcommand, unknown flag, unexpected positional | `pmat analyze .`, `pmat repo-score .` |
+| 5 | Not measured: a check of the command broke or had nothing to read, so there is no verdict | a check of `pmat quality-gate` that panics |
+| 124 | `pmat query` took longer than its time limit | a query on a very large repository |
+| 137 | `pmat query` needed more memory than its limit | the same |
 
 A `--fail-on-*` style flag is what turns a finding into exit 1; without one, most
 analysis commands report and exit 0. Do not build CI on "pmat exited 0 therefore the
@@ -286,5 +290,5 @@ code is clean" — check the flag list for the command you are running.
 
 - [Chapter 5: The Analyze Command Suite](ch05-00-analyze-suite.md) — `pmat analyze` with worked examples
 - [Chapter 3.4: MCP Transports](ch03-04-mcp-transports.md) — the verified MCP surface
-- [Chapter 15: Complete MCP Tools Reference](ch15-00-mcp-tools.md) — the 19 MCP tools, read out of the server
+- [Chapter 15: Complete MCP Tools Reference](ch15-00-mcp-tools.md) — the 21 MCP tools, read out of the server
 - `pmat <command> --help` — always the authority; this appendix is generated from it
