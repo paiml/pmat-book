@@ -1,7 +1,7 @@
 # Appendix B: Command Reference
 
 > **This appendix is generated from the binary, not written by hand.**
-> Every command path below was read out of `pmat 3.75.3`'s own `--help` output and
+> Every command path below was read out of `pmat 3.76.0`'s own `--help` output and
 > then re-checked by running `pmat <path> --help` and requiring exit status 0.
 > Nothing in the tables is transcribed from memory. Regenerate it with:
 >
@@ -17,7 +17,7 @@
 > [Commands earlier editions listed that do not exist](#commands-earlier-editions-listed-that-do-not-exist),
 > with the real replacement where there is one.
 
-`pmat 3.75.3` exposes **74 top-level commands** and **207 subcommands**.
+`pmat 3.76.0` exposes **74 top-level commands** and **207 subcommands**.
 
 ## How to read this appendix
 
@@ -663,13 +663,13 @@ Cross-repo dependency coordination for the sovereign AI stack
 
 ## Verified examples
 
-Each block below was **executed** against `pmat 3.75.3` on 2026-12-27, in a two-file Rust
+Each block below was **executed** against `pmat 3.76.0` on 2026-12-27, in a two-file Rust
 fixture, and the exit status recorded. Output is trimmed for length; nothing else is
 edited.
 
 ```bash
 pmat --version
-# pmat 3.75.3                                                     exit 0
+# pmat 3.76.0                                                     exit 0
 ```
 
 ```bash
@@ -743,7 +743,7 @@ Check the Path column in the tables above before typing a path.
 ## Commands earlier editions listed that do not exist
 
 Every row here was printed as a working command by this appendix before
-2026-12-27. None of them resolve against `pmat 3.75.3`. The middle column is what the
+2026-12-27. None of them resolve against `pmat 3.76.0`. The middle column is what the
 binary actually does when you type it; the right column is the nearest real command,
 verified to resolve.
 
@@ -751,7 +751,7 @@ Where the right column says **nothing** — there is no equivalent. `pmat` has n
 system, no webhook manager, no notification sender, no team/retrospective features and
 no secret scanner. That capability was never built; it was only ever written down.
 
-| Documented command (fiction) | What really happens | Real command in pmat 3.75.3 |
+| Documented command (fiction) | What really happens | Real command in pmat 3.76.0 |
 |------------------------------|---------------------|---------------------------|
 | `pmat status` | `error: unrecognized subcommand` | `pmat diagnose`, or `pmat score --path .` |
 | `pmat scan` | `error: unrecognized subcommand` | `pmat analyze comprehensive --path .` |
@@ -812,7 +812,7 @@ These are accepted by every command (from `pmat --help`):
 
 ## Environment variables
 
-Only variables that `pmat 3.75.3` itself declares in `--help` (as `[env: NAME=]`) or
+Only variables that `pmat 3.76.0` itself declares in `--help` (as `[env: NAME=]`) or
 prints from `pmat mcp connect` are listed. Earlier editions of this appendix listed
 eight variables — `PMAT_CONFIG_PATH`, `PMAT_PROFILE`, `PMAT_MAX_THREADS`,
 `PMAT_MEMORY_LIMIT`, `PMAT_API_TOKEN`, `PMAT_DEBUG`, `PMAT_LOG_LEVEL` and
